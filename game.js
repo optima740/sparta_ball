@@ -1014,7 +1014,7 @@ function checkGKSteals() {
 function shoot(p, kind) {
   if (ball.owner !== p) return;
 
-  let speed = 175;
+  let speed = 185;
   let type = 'normal';
   let hot = 0;
 
