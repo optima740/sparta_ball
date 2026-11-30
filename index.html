@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Sparta Ball — футбол без правил в браузере</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="wrap">
+    <h1>SPARTA <span>BALL</span></h1>
+
+    <div class="frame">
+      <canvas id="game" width="480" height="272" aria-label="Игра в футбол"></canvas>
+      <button class="fs-btn" id="fullscreen" type="button" aria-label="На весь экран">⛶</button>
+      <div class="touch" aria-hidden="true">
+        <div class="pad">
+          <button class="tbtn arrow up" data-key="ArrowUp" type="button">▲</button>
+          <button class="tbtn arrow left" data-key="ArrowLeft" type="button">◀</button>
+          <button class="tbtn arrow down" data-key="ArrowDown" type="button">▼</button>
+          <button class="tbtn arrow right" data-key="ArrowRight" type="button">▶</button>
+        </div>
+        <div class="actions">
+          <button class="tbtn act act-a" data-key="a" type="button">A</button>
+          <button class="tbtn act act-s" data-key="s" type="button">S</button>
+          <button class="tbtn act act-d" data-key="d" type="button">D</button>
+          <button class="tbtn small" data-key="w" type="button">W</button>
+          <button class="tbtn small" data-key="e" type="button">E</button>
+          <button class="tbtn small" data-key=" " type="button">SW</button>
+          <button class="tbtn small" data-key="Enter" type="button">↵</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="rotate-hint">
+      <div class="rotate-icon">↻</div>
+      <p>Поверните экран<br>в альбомную ориентацию</p>
+    </div>
+
+    <section class="help" aria-label="Подсказки по игре">
+      <h2>ПАМЯТКА ИГРОКА</h2>
+      <p><span class="lead">С МЯЧОМ:</span> <kbd>A</kbd> навес · <kbd>S</kbd> пас · <kbd>D</kbd> удар · <span class="combo"><kbd>D</kbd><kbd>D</kbd></span> супер · <kbd>W</kbd> рывок (тратит шкалу <b>бодрость</b>) · <kbd>E</kbd> финт</p>
+      <p><span class="lead">БЕЗ МЯЧА:</span> <kbd>A</kbd> подкат · <kbd>S</kbd> придержать рукой (мягкий фол) · <kbd>D</kbd> блок/отбор ногой · <kbd>W</kbd> рывок (тратит шкалу <b>бодрость</b>) · <kbd>E</kbd> финт</p>
+      <p><span class="lead">УПРАВЛЕНИЕ:</span> <kbd>ПРОБЕЛ</kbd> выбрать игрока (сам переключается на ближайшего к мячу) · <kbd>ENTER</kbd> старт/пауза · <kbd>R</kbd> рестарт</p>
+      <p><span class="lead">МЕНЮ:</span> на стартовом экране <kbd>←</kbd> <kbd>→</kbd> меняют локацию (ШКОЛА / ТЕХНАРЬ), <kbd>↑</kbd> <kbd>↓</kbd> — сложность ИИ (ПОЙДЕТ / ЖОСКО / ОЧКО). Погоды нет.</p>
+    </section>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
