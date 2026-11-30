@@ -81,6 +81,8 @@ const SUPER_MOCK = 2.4;
 const GOAL_SHAKE_TIME = 0.7;
 const FOUL_POPUP_TIME = 1.8;
 const CONCEDE_POPUP_TIME = 2.2;
+const OWN_GOAL_POPUP_TIME = 2.2;
+const OWN_GOAL_LINE = 'СМОТРИ КУДА БЬЕШЬ';
 const HOLD_TAUNT_TIME = 1;
 const HOLD_TAUNT_REPEAT = 3;
 const HOLD_POPUP_TIME = 2;
@@ -1039,17 +1041,9 @@ function shoot(p, kind) {
 }
 
 /* Супер-удар перехватывает управление мячом на время ролика.
-   Вратарь соперника падает и закрывает голову руками. */
+   Вратарь ворот, в которые летит мяч, падает и закрывает голову руками —
+   но только если удар был в створ. При промахе вратарь не меняется. */
 function startSuperFx(p) {
-  const keeper = teams[1 - p.team.id].players.find((q) => q.role === 'gk');
-  if (keeper) {
-    keeper.superDown = 2.4;
-    keeper.stun = 2.4;
-    keeper.vx = 0;
-    keeper.vy = 0;
-    keeper.jump = 0;
-  }
-
   // Проверяем, был ли удар в створ и на половине соперника до того,
   // как мяч остановится для заставки.
   const goalX = p.facing > 0 ? FIELD_R + 4 : FIELD_L - 4;
@@ -1059,6 +1053,20 @@ function startSuperFx(p) {
   const hitY = ball.y + ovy * tHit;
   const onTarget = tHit > 0 && hitY > GOAL_T && hitY < GOAL_B;
   const inOppHalf = p.facing > 0 ? ball.x > W / 2 : ball.x < W / 2;
+
+  if (onTarget) {
+    // Падает вратарь именно тех ворот, в которые летит мяч (может быть и свой).
+    const shotSide = p.facing > 0 ? 1 : -1;
+    const keeperTeam = teams.find((t) => -t.attackDir === shotSide);
+    const keeper = keeperTeam && keeperTeam.players.find((q) => q.role === 'gk');
+    if (keeper) {
+      keeper.superDown = 2.4;
+      keeper.stun = 2.4;
+      keeper.vx = 0;
+      keeper.vy = 0;
+      keeper.jump = 0;
+    }
+  }
 
   ball.vx = 0;
   ball.vy = 0;
@@ -1401,6 +1409,8 @@ function goalScorer(side) {
 
 function scoreGoal(teamIndex) {
   const torn = ball.superValid;
+  // Свой гол: последний коснулся мяча игрок команды, которой он забил.
+  const ownGoal = !!ball.lastKicker && ball.lastKicker.team.id !== teamIndex;
   teams[teamIndex].score++;
   // Любой гол в любые ворота обновляет запас супер-ударов обеим командам.
   teams[0].supers = SUPER_LIMIT;
@@ -1410,19 +1420,32 @@ function scoreGoal(teamIndex) {
   game.banner = 'ГОЛ!!!';
   game.bannerSub = teams[teamIndex].name;
 
-  // Реплики от полевых игроков пропустившей команды (вратарь не говорит).
-  const conceded = teams[goalIndex];
-  const fieldPlayers = conceded.players
-    .filter((q) => q.role !== 'gk')
-    .sort((a, b) => Math.hypot(a.x - ball.x, a.y - ball.y) - Math.hypot(b.x - ball.x, b.y - ball.y));
-  for (const p of fieldPlayers.slice(0, 2)) {
-    spawnPopup(
-      CONCEDE_LINES[Math.floor(Math.random() * CONCEDE_LINES.length)],
-      p.x,
-      p.y - 24,
-      '#ff8b6a',
-      CONCEDE_POPUP_TIME
-    );
+  if (ownGoal) {
+    // При голе в свои ворота звучит только эта реплика — от своих игроков.
+    // Обычные облачки в этом случае не всплывают.
+    popups.length = 0;
+    const ownTeam = teams[ball.lastKicker.team.id];
+    const ownPlayers = ownTeam.players
+      .filter((q) => q.role !== 'gk')
+      .sort((a, b) => Math.hypot(a.x - ball.x, a.y - ball.y) - Math.hypot(b.x - ball.x, b.y - ball.y));
+    for (const p of ownPlayers.slice(0, 2)) {
+      spawnPopup(OWN_GOAL_LINE, p.x, p.y - 24, '#ffd34d', OWN_GOAL_POPUP_TIME);
+    }
+  } else {
+    // Реплики от полевых игроков пропустившей команды (вратарь не говорит).
+    const conceded = teams[goalIndex];
+    const fieldPlayers = conceded.players
+      .filter((q) => q.role !== 'gk')
+      .sort((a, b) => Math.hypot(a.x - ball.x, a.y - ball.y) - Math.hypot(b.x - ball.x, b.y - ball.y));
+    for (const p of fieldPlayers.slice(0, 2)) {
+      spawnPopup(
+        CONCEDE_LINES[Math.floor(Math.random() * CONCEDE_LINES.length)],
+        p.x,
+        p.y - 24,
+        '#ff8b6a',
+        CONCEDE_POPUP_TIME
+      );
+    }
   }
 
   if (torn) {
@@ -1868,8 +1891,8 @@ function update(dt) {
       } else {
         game.time = 0;
         game.state = 'end';
-        game.banner = teams[0].score > teams[1].score ? 'ПОБЕДА!' :
-                      (teams[0].score < teams[1].score ? 'ПОРАЖЕНИЕ' : 'НИЧЬЯ');
+        game.banner = teams[0].score > teams[1].score ? 'СПАРТА ВЫНЕСЛА ВСЕХ!' :
+                      (teams[0].score < teams[1].score ? 'СПАРТА СЛЕТЕЛА' : 'НИЧЬЯ');
         game.bannerSub = 'R / ENTER — ещё матч';
         sfx('goal');
       }
