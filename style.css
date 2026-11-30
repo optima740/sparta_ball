@@ -209,6 +209,43 @@ canvas {
   color: var(--red);
 }
 
+/* Fallback для iPhone Safari: Fullscreen API для обычных элементов недоступен. */
+body.fake-fullscreen {
+  overflow: hidden;
+}
+
+body.fake-fullscreen .wrap {
+  width: 100vw;
+  height: 100vh;
+}
+
+body.fake-fullscreen .frame {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  width: 100vw;
+  height: 100vh;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+body.fake-fullscreen h1,
+body.fake-fullscreen .help,
+body.fake-fullscreen .rotate-hint {
+  display: none;
+}
+
+body.fake-fullscreen .fs-btn,
+body.fake-fullscreen .touch {
+  display: block;
+}
+
+body.fake-fullscreen .fs-btn {
+  z-index: 120;
+}
+
 body.touch-ui .rotate-hint {
   display: none;
 }

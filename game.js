@@ -32,6 +32,15 @@ const GK_STEAL_CD = 1.2;
 /* Уровни сложности задают только агрессивность ИИ в отборе и прессинге. */
 const DIFFICULTIES = [
   {
+    name: 'МОБИЛА',
+    pressCount: 0, pressSpeed: 1, pressRange: 50,
+    dashChance: 0, dashRange: 0,
+    tackleRadius: 0, tackleChance: 0, slideChance: 0,
+    tackleCdMin: 3, tackleCdVar: 1,
+    gkRushRange: 40, gkRushSpeed: 1, gkStealRange: 18,
+    looseDash: 0, superChance: 0.05
+  },
+  {
     name: 'ПОЙДЕТ',
     pressCount: 1, pressSpeed: 1.03, pressRange: 80,
     dashChance: 0.008, dashRange: 70,
@@ -83,6 +92,7 @@ const HOLD_LINES = [
 
 const keys = Object.create(null);
 const pressed = Object.create(null);
+let mobileTouchDetected = false;
 
 function keyName(e) {
   return e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -108,6 +118,7 @@ window.addEventListener('keyup', (e) => {
   const coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches) ||
     ((navigator.maxTouchPoints || 0) > 0 && !hasFinePointer);
   if (coarse) document.body.classList.add('touch-ui');
+  mobileTouchDetected = coarse;
 
   const buttons = Array.from(document.querySelectorAll('.touch [data-key]'));
   const byKey = new Map();
@@ -206,20 +217,37 @@ window.addEventListener('keyup', (e) => {
 
   const fs = document.getElementById('fullscreen');
   if (fs) {
-    const isFullscreen = () => !!(
+    let fakeFs = false;
+    const isNative = () => !!(
       document.fullscreenElement || document.webkitFullscreenElement ||
       document.mozFullScreenElement || document.msFullscreenElement
     );
+    const isFullscreen = () => isNative() || fakeFs;
     const syncFsButton = () => {
       const active = isFullscreen();
       fs.textContent = active ? '✕' : '⛶';
       fs.setAttribute('aria-label', active ? 'Выйти из полноэкранного режима' : 'На весь экран');
     };
-    const fsError = () => {
-      game.banner = 'НЕТ FULLSCREEN';
-      game.bannerSub = 'Попробуйте Chrome или Safari';
-      game.bannerT = 1.5;
+
+    // iPhone Safari не даёт fullscreen для canvas/div — растягиваем окно сами.
+    const enterFake = () => {
+      if (fakeFs) return;
+      fakeFs = true;
+      document.body.classList.add('fake-fullscreen');
+      fitMobile();
+      game.banner = 'ПОЛНЫЙ ЭКРАН';
+      game.bannerSub = 'В Safari: «Добавить на главный экран»';
+      game.bannerT = 2.6;
+      syncFsButton();
     };
+    const exitFake = () => {
+      if (!fakeFs) return;
+      fakeFs = false;
+      document.body.classList.remove('fake-fullscreen');
+      fitMobile();
+      syncFsButton();
+    };
+
     const requestFs = () => {
       for (const el of [document.documentElement, document.body]) {
         const fn = el && (
@@ -229,22 +257,31 @@ window.addEventListener('keyup', (e) => {
         if (!fn) continue;
         try {
           const res = fn.call(el);
-          if (res && typeof res.catch === 'function') res.catch(fsError);
+          if (res && typeof res.catch === 'function') res.catch(enterFake);
         } catch (err) {
-          fsError();
+          enterFake();
         }
         return;
       }
-      fsError();
+      enterFake();
     };
     const exitFs = () => {
+      if (fakeFs) {
+        exitFake();
+        return;
+      }
       const fn = document.exitFullscreen || document.webkitExitFullscreen ||
         document.mozCancelFullScreen || document.msExitFullscreen;
-      if (!fn) return;
+      if (!fn) {
+        exitFake();
+        return;
+      }
       try {
         const res = fn.call(document);
-        if (res && typeof res.catch === 'function') res.catch(() => {});
-      } catch (err) { /* уже вышли */ }
+        if (res && typeof res.catch === 'function') res.catch(exitFake);
+      } catch (err) {
+        exitFake();
+      }
     };
 
     fs.addEventListener('click', (e) => {
@@ -409,7 +446,7 @@ const FOUL_LINES = [
 const game = {
   state: 'title',
   location: 0,
-  difficulty: 0,
+  difficulty: 1,
   time: MATCH_TIME,
   half: 1,
   goalTimer: 0,
@@ -428,6 +465,9 @@ const game = {
   holdT: 0,
   holdTauntT: 0
 };
+
+// На сенсорных устройствах сразу включаем самый простой уровень.
+if (mobileTouchDetected) game.difficulty = 0;
 
 let controlIndex = 0;
 let pendingShot = null;
@@ -573,7 +613,7 @@ function handleTitle() {
     sfx('menu');
   }
   if (pressed.ArrowUp || pressed.ArrowDown) {
-    game.difficulty = (game.difficulty + (pressed.ArrowDown ? 1 : -1) + DIFFICULTIES.length) % DIFFICULTIES.length;
+    game.difficulty = (game.difficulty + (pressed.ArrowUp ? 1 : -1) + DIFFICULTIES.length) % DIFFICULTIES.length;
     sfx('menu');
   }
   if (pressed.Enter) startMatch();
@@ -2042,7 +2082,7 @@ function drawPlayers() {
     }
 
     if (p.team.id === 0 && p.index === controlIndex) {
-      ctx.fillStyle = '#ffd34d';
+      ctx.fillStyle = game.location === 1 ? '#16a34a' : '#ffd34d';
       ctx.beginPath();
       ctx.moveTo(x, y - 20);
       ctx.lineTo(x - 4, y - 25);
