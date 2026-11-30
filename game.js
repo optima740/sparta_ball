@@ -426,6 +426,7 @@ const ball = {
   vx: 0, vy: 0,
   r: 3,
   owner: null,
+  lastKicker: null,
   type: 'normal',
   hot: 0,
   superValid: false,
@@ -544,6 +545,7 @@ function resetBall() {
   ball.vx = 0;
   ball.vy = 0;
   ball.owner = null;
+  ball.lastKicker = null;
   ball.type = 'normal';
   ball.hot = 0;
   ball.superValid = false;
@@ -860,6 +862,7 @@ function grabOpponent(p) {
   target.vy *= 0.2;
   if (ball.owner === target) {
     ball.owner = null;
+    ball.lastKicker = p;
     ball.vx = p.facing * 45;
     ball.vy = rand(-40, 40);
     ball.noPickupT = 0.18;
@@ -888,6 +891,7 @@ function checkTackles() {
         a.tackleT = 0;
         if (ball.owner === b) {
           ball.owner = null;
+          ball.lastKicker = a;
           ball.vx = a.facing * 70;
           ball.vy = rand(-60, 60);
           ball.noPickupT = 0.2;
@@ -954,6 +958,7 @@ function shoot(p, kind) {
 
   const len = Math.hypot(1, vy / speed);
   ball.owner = null;
+  ball.lastKicker = p;
   ball.x = p.x + p.facing * 9;
   ball.y = p.y - (p.jump > 0 ? 8 : 0);
   ball.vx = p.facing * speed / len;
@@ -1038,6 +1043,7 @@ function passBall(p) {
   const dy = best.y - p.y;
   const d = Math.hypot(dx, dy) || 1;
   ball.owner = null;
+  ball.lastKicker = p;
   ball.x = p.x + p.facing * 8;
   ball.y = p.y;
   ball.vx = dx / d * 135;
@@ -1065,6 +1071,7 @@ function chipBall(p) {
   }
 
   ball.owner = null;
+  ball.lastKicker = p;
   ball.x = p.x + p.facing * 8;
   ball.y = p.y;
   ball.type = 'normal';
@@ -1090,6 +1097,7 @@ function chipBall(p) {
 /* Дальний вынос вратаря: высокий мяч уходит на половину соперника. */
 function gkClearance(p) {
   ball.owner = null;
+  ball.lastKicker = p;
   ball.x = p.x + p.facing * 8;
   ball.y = p.y - 4;
   ball.vx = p.facing * 205;
@@ -1108,6 +1116,7 @@ function dropBall() {
   if (!ball.owner) return;
   const p = ball.owner;
   ball.owner = null;
+  ball.lastKicker = p;
   ball.vx = p.vx * 0.4 + p.facing * 25;
   ball.vy = p.vy * 0.4 - 40;
   ball.noPickupT = 0.15;
@@ -1290,6 +1299,7 @@ function collideWithPlayers() {
         catchBall(p);
       } else if (p.role === 'gk') {
         const away = p.team.attackDir;
+        ball.lastKicker = p;
         ball.x = p.x + away * 10;
         ball.y = p.y;
         ball.vx = away * 110;
@@ -1317,9 +1327,13 @@ function collideWithPlayers() {
   }
 }
 
-// Кто забил, зависит от того, в какую сторону сейчас атакует СПАРТА.
-// После перерыва направления меняются, поэтому нельзя жёстко привязывать сторону поля к номеру команды.
+// Кто забил, зависит от стороны ворот. Если мяч в свою ворота направил
+// игрок защищающейся команды — гол идёт в пользу соперника.
 function goalScorer(side) {
+  const kicker = ball.lastKicker;
+  if (kicker && -teams[kicker.team.id].attackDir === side) {
+    return 1 - kicker.team.id;
+  }
   return teams[0].attackDir === side ? 0 : 1;
 }
 
@@ -1350,8 +1364,8 @@ function scoreGoal(teamIndex) {
   }
 
   if (torn) {
-    // Рвётся сетка тех ворот, в которые попал мяч, а не сетка «номера» пропустившей команды.
-    const goalSide = teams[teamIndex].attackDir === 1 ? 1 : 0;
+    // Рвётся сетка тех ворот, в которые реально попал мяч.
+    const goalSide = ball.x < W / 2 ? 0 : 1;
     goals[goalSide].netTorn = 1.8;
     game.shake = 0.35;
     game.flash = 0.18;
@@ -1604,7 +1618,7 @@ function updateSuperFx(dt) {
         ball.hot = Math.max(ball.hot, 0.6);
         ball.superValid = true;
         burst(ball.x, ball.y, '#9be8ff', 20);
-        scoreGoal(fx.team);
+        scoreGoal(goalScorer(fx.dir));
       } else {
         // Мимо ворот или со своей половины — сетка не рвётся.
         fx.phase = 'mock';
