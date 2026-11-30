@@ -1073,6 +1073,7 @@ function startSuperFx(p) {
   const onTarget = tHit > 0 && hitY > GOAL_T && hitY < GOAL_B;
   const inOppHalf = p.facing > 0 ? ball.x > W / 2 : ball.x < W / 2;
 
+  let downedKeeper = null;
   if (onTarget) {
     // Падает вратарь именно тех ворот, в которые летит мяч (может быть и свой).
     const shotSide = p.facing > 0 ? 1 : -1;
@@ -1084,6 +1085,7 @@ function startSuperFx(p) {
       keeper.vx = 0;
       keeper.vy = 0;
       keeper.jump = 0;
+      downedKeeper = keeper;
     }
   }
 
@@ -1091,6 +1093,8 @@ function startSuperFx(p) {
   ball.vy = 0;
   game.superFx = {
     team: p.team.id,
+    shooter: p,
+    keeper: downedKeeper,
     dir: p.facing,
     phase: 'freeze',
     t: 0,
@@ -1754,6 +1758,59 @@ function updateHoldTaunt(dt) {
   }
 }
 
+/* Молния может наткнуться на полевого игрока. Тогда удар срывается:
+   мяч становится обычным и отскакивает, а игрок ненадолго падает. */
+function superBoltVictim(fx) {
+  const all = teams[0].players.concat(teams[1].players);
+  for (const p of all) {
+    if (p === fx.shooter || p.role === 'gk') continue;
+    if (Math.hypot(fx.bx - p.x, fx.by - p.y) < p.r + ball.r + 4) return p;
+  }
+  return null;
+}
+
+function interceptSuperBolt(fx, p) {
+  let dx = fx.bx - p.x;
+  let dy = fx.by - p.y;
+  let len = Math.hypot(dx, dy);
+  if (len < 1) {
+    dx = fx.dir;
+    dy = 0;
+    len = 1;
+  }
+  const nx = dx / len;
+  const ny = dy / len;
+  const bounce = p.r + ball.r + 3;
+
+  // Вратарь падал только ради полёта в створ — удар сорвался, он встаёт.
+  if (fx.keeper) {
+    fx.keeper.superDown = 0;
+    fx.keeper.stun = 0;
+  }
+
+  ball.owner = null;
+  ball.type = 'normal';
+  ball.hot = 0;
+  ball.superValid = false;
+  ball.noPickupT = 0.25;
+  ball.z = 0;
+  ball.zv = 0;
+  ball.x = p.x + nx * bounce;
+  ball.y = p.y + ny * bounce;
+  ball.vx = nx * 140;
+  ball.vy = ny * 140 - 20;
+
+  p.superDown = 0.7;
+  p.stun = 0.7;
+  p.vx = 0;
+  p.vy = 0;
+  p.jump = 0;
+  burst(p.x, p.y, '#9be8ff', 10);
+  sfx('hit');
+  game.shake = Math.max(game.shake, 0.15);
+  game.superFx = null;
+}
+
 /* Ролик супер-удара идёт вне обычной симуляции: мяч и игроки замирают,
    пока молния не пробьёт ворота, после чего показывается надпись. */
 function updateSuperFx(dt) {
@@ -1781,6 +1838,11 @@ function updateSuperFx(dt) {
     ball.y = fx.by;
     ball.vx = fx.dir * 260;
     ball.vy = 0;
+    const victim = superBoltVictim(fx);
+    if (victim) {
+      interceptSuperBolt(fx, victim);
+      return;
+    }
     if (k >= 1) {
       if (fx.valid) {
         fx.phase = 'burst';
