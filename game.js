@@ -79,10 +79,14 @@ const SUPER_WORD_OUT = 0.4;
 const SUPER_WORD = SUPER_WORD_IN + SUPER_WORD_HOLD + SUPER_WORD_OUT;
 const SUPER_MOCK = 2.4;
 const GOAL_SHAKE_TIME = 0.7;
+const GOAL_SHAKE_X = 7;
+const GOAL_SHAKE_Y = 5;
 const FOUL_POPUP_TIME = 1.8;
 const CONCEDE_POPUP_TIME = 2.2;
 const OWN_GOAL_POPUP_TIME = 2.2;
 const OWN_GOAL_LINE = 'СМОТРИ КУДА БЬЕШЬ';
+const COUNTER_POPUP_TIME = 1.8;
+const COUNTER_LINE = 'ВСТРЕЧАЙТЕ!';
 const HOLD_TAUNT_TIME = 1;
 const HOLD_TAUNT_REPEAT = 3;
 const HOLD_POPUP_TIME = 2;
@@ -925,6 +929,7 @@ function grabOpponent(p) {
   target.vx *= 0.2;
   target.vy *= 0.2;
   if (ball.owner === target) {
+    counterattackPopup(target);
     ball.owner = null;
     ball.lastKicker = p;
     ball.vx = p.facing * 45;
@@ -954,6 +959,7 @@ function checkTackles() {
         b.hitCool = 1;
         a.tackleT = 0;
         if (ball.owner === b) {
+          counterattackPopup(b);
           ball.owner = null;
           ball.lastKicker = a;
           ball.vx = a.facing * 70;
@@ -981,6 +987,7 @@ function checkGKSteals() {
     if (!gk || gk.stun > 0 || gk.hitCool > 0 || gk.gkStealCd > 0) continue;
     if (Math.hypot(gk.x - carrier.x, gk.y - carrier.y) > DIFFICULTIES[game.difficulty].gkStealRange) continue;
 
+    counterattackPopup(carrier);
     gk.gkStealCd = GK_STEAL_CD;
     carrier.stun = 0.45;
     carrier.hitCool = 0.6;
@@ -1660,6 +1667,12 @@ function spawnPopup(text, x, y, color, life) {
   });
 }
 
+/* Игрок, у которого отобрали мяч, предупреждает своих о контратаке. */
+function counterattackPopup(loser) {
+  if (!loser) return;
+  spawnPopup(COUNTER_LINE, loser.x, loser.y - 24, '#ff9c6a', COUNTER_POPUP_TIME);
+}
+
 /* Партнёры кричат активному игроку, если он долго ведёт мяч и не отдаёт пас. */
 function updateHoldTaunt(dt) {
   const carrier = ball.owner;
@@ -2060,8 +2073,9 @@ function drawGoals() {
 
     ctx.save();
     if (goals[side].shakeT > 0) {
-      const k = clamp(goals[side].shakeT / GOAL_SHAKE_TIME, 0, 1);
-      ctx.translate(rand(-3, 3) * k, rand(-2, 2) * k);
+      const k = Math.sqrt(clamp(goals[side].shakeT / GOAL_SHAKE_TIME, 0, 1));
+      ctx.translate(rand(-GOAL_SHAKE_X, GOAL_SHAKE_X) * k,
+                    rand(-GOAL_SHAKE_Y, GOAL_SHAKE_Y) * k);
     }
     ctx.save();
     if (rounded) {
