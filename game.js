@@ -2058,28 +2058,37 @@ function roundedFieldPath(x, y, w, h, r) {
   ctx.closePath();
 }
 
-/* Серый силуэт памятника мужчины с вытянутой вбок рукой. */
+/* Серый силуэт памятника: человек во весь рост с вытянутой в сторону рукой. */
 function drawMonument(x, y) {
   ctx.fillStyle = '#5c6672';
-  ctx.fillRect(x - 6, y - 2, 13, 2);
-  ctx.fillRect(x - 5, y - 4, 11, 2);
+  ctx.fillRect(x - 7, y - 3, 15, 3);
+  ctx.fillRect(x - 6, y - 5, 13, 2);
+
   ctx.fillStyle = '#98a3b0';
-  ctx.fillRect(x - 2, y - 13, 4, 9);
-  ctx.fillRect(x - 3, y - 15, 6, 2);
-  ctx.fillRect(x - 2, y - 18, 4, 3);
-  ctx.fillRect(x + 1, y - 13, 10, 2);
-  ctx.fillRect(x + 10, y - 14, 2, 4);
-  ctx.fillRect(x - 2, y - 4, 2, 2);
-  ctx.fillRect(x + 1, y - 4, 2, 2);
+  // Ноги и сапоги.
+  ctx.fillRect(x - 4, y - 13, 3, 8);
+  ctx.fillRect(x + 1, y - 13, 3, 8);
+  ctx.fillRect(x - 5, y - 5, 4, 2);
+  ctx.fillRect(x + 1, y - 5, 4, 2);
+  // Корпус, плечи, шея и голова.
+  ctx.fillRect(x - 5, y - 19, 10, 6);
+  ctx.fillRect(x - 6, y - 21, 12, 2);
+  ctx.fillRect(x - 1, y - 22, 2, 1);
+  ctx.fillRect(x - 3, y - 27, 6, 5);
+  ctx.fillRect(x - 2, y - 28, 4, 1);
+  // Свободная рука чуть согнута, другая вытянута вбок и указывает.
+  ctx.fillRect(x - 8, y - 19, 3, 6);
+  ctx.fillRect(x + 5, y - 20, 12, 2);
+  ctx.fillRect(x + 16, y - 21, 2, 4);
 }
 
 /* Небольшие горы на заднем плане TECHNARY, перед деревьями. */
 function drawMountains() {
   const ridges = [
-    ['#2c443b', [[0, 50], [40, 44], [62, 49], [96, 42], [126, 48], [170, 40], [200, 47],
-                 [246, 42], [280, 48], [326, 41], [360, 47], [410, 43], [446, 48], [480, 42]]],
-    ['#1e352b', [[0, 56], [24, 48], [46, 55], [80, 49], [110, 54], [150, 47], [182, 54],
-                 [220, 48], [252, 55], [292, 48], [324, 54], [364, 49], [396, 55], [436, 48], [480, 54]]]
+    ['#2c443b', [[0, 56], [40, 53], [62, 55], [96, 45], [126, 51], [170, 42], [200, 50],
+                 [246, 44], [280, 51], [326, 43], [360, 50], [410, 45], [446, 51], [480, 44]]],
+    ['#1e352b', [[0, 59], [24, 53], [46, 58], [80, 52], [110, 57], [150, 50], [182, 57],
+                 [220, 51], [252, 58], [292, 51], [324, 57], [364, 52], [396, 58], [436, 51], [480, 57]]]
   ];
   for (const ridge of ridges) {
     ctx.fillStyle = ridge[0];
@@ -2090,7 +2099,7 @@ function drawMountains() {
     ctx.closePath();
     ctx.fill();
   }
-  drawMonument(40, 44);
+  drawMonument(40, 53);
 }
 
 function drawBackdrop() {
@@ -2105,20 +2114,21 @@ function drawBackdrop() {
     ctx.fillStyle = '#79b0bd';
     for (let x = 0; x < W; x += 18) ctx.fillRect(x + (x % 36 ? 4 : 0), HUD_H + 8, 9, 1);
 
-    // Жёлтый островок с растительностью посредине реки.
+    // Широкий жёлтый остров посредине реки. Центр свободен от растительности,
+    // чтобы не мешать readout времени и тайма в верхней панели.
     ctx.fillStyle = '#c99a3c';
     ctx.beginPath();
-    ctx.ellipse(W / 2, HUD_H + 8, 28, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(W / 2, HUD_H + 8, 84, 5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#f2cd5c';
     ctx.beginPath();
-    ctx.ellipse(W / 2, HUD_H + 7, 25, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(W / 2, HUD_H + 7, 75, 4, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffe6a0';
     ctx.beginPath();
-    ctx.ellipse(W / 2 - 5, HUD_H + 6, 12, 2, 0, 0, Math.PI * 2);
+    ctx.ellipse(W / 2, HUD_H + 6, 36, 2, 0, 0, Math.PI * 2);
     ctx.fill();
-    for (const bx of [W / 2 - 16, W / 2 - 2, W / 2 + 15]) {
+    for (const bx of [W / 2 - 72, W / 2 - 55, W / 2 + 58, W / 2 + 72]) {
       ctx.fillStyle = '#1d6b38';
       ctx.fillRect(bx, HUD_H + 2, 2, 5);
       ctx.fillStyle = '#2f9a4c';
@@ -2131,6 +2141,8 @@ function drawBackdrop() {
 
   for (let i = 0; i < 22; i++) {
     const x = (i * 23 + 7) % W;
+    // Небольшая расчистка, чтобы монумент на левой горе был виден во весь рост.
+    if (game.location === 1 && x >= 24 && x <= 60) continue;
     const h = 8 + (i % 3) * 3;
     const y = FIELD_T - h;
     ctx.fillStyle = game.location === 0 ? '#173d24' : '#1d3a28';
