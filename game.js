@@ -1234,11 +1234,11 @@ function updateBall(dt) {
 
     if (ball.y > GOAL_T && ball.y < GOAL_B) {
       if (ball.x < FIELD_L - 4) {
-        scoreGoal(1);
+        scoreGoal(goalScorer(-1));
         return;
       }
       if (ball.x > FIELD_R + 4) {
-        scoreGoal(0);
+        scoreGoal(goalScorer(1));
         return;
       }
     }
@@ -1317,6 +1317,12 @@ function collideWithPlayers() {
   }
 }
 
+// Кто забил, зависит от того, в какую сторону сейчас атакует СПАРТА.
+// После перерыва направления меняются, поэтому нельзя жёстко привязывать сторону поля к номеру команды.
+function goalScorer(side) {
+  return teams[0].attackDir === side ? 0 : 1;
+}
+
 function scoreGoal(teamIndex) {
   const torn = ball.superValid;
   teams[teamIndex].score++;
@@ -1344,7 +1350,9 @@ function scoreGoal(teamIndex) {
   }
 
   if (torn) {
-    goals[goalIndex].netTorn = 1.8;
+    // Рвётся сетка тех ворот, в которые попал мяч, а не сетка «номера» пропустившей команды.
+    const goalSide = teams[teamIndex].attackDir === 1 ? 1 : 0;
+    goals[goalSide].netTorn = 1.8;
     game.shake = 0.35;
     game.flash = 0.18;
     burst(ball.x, ball.y, '#ffffff', 22);
