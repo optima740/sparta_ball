@@ -108,6 +108,8 @@ const HOLD_LINES = [
 const keys = Object.create(null);
 const pressed = Object.create(null);
 let mobileTouchDetected = false;
+let touchShot = false;
+let touchSuper = false;
 
 // Игровые клавиши привязаны к физическим позициям, а не к символам раскладки.
 // Поэтому A/S/D/W/E/R работают одинаково на русской, английской и любой другой раскладке.
@@ -142,7 +144,21 @@ window.addEventListener('keyup', (e) => {
   keys[keyName(e)] = false;
 });
 
-/* Сенсорные кнопки просто эмулируют те же клавиши, что и клавиатура. */
+/* 8 направлений стика. dy вниз положительный, как на экране. Мёртвая зона — 22% радиуса. */
+function stickAxes(dx, dy, radius) {
+  const dist = Math.hypot(dx, dy);
+  if (!(radius > 0) || dist / radius < 0.22) return { ax: 0, ay: 0 };
+  let sector = Math.round(Math.atan2(dy, dx) / (Math.PI / 4));
+  if (sector === -4) sector = 4;
+  const table = {
+    0: [1, 0], 1: [1, 1], 2: [0, 1], 3: [-1, 1], 4: [-1, 0],
+    '-1': [1, -1], '-2': [0, -1], '-3': [-1, -1]
+  };
+  const d = table[sector] || [0, 0];
+  return { ax: d[0], ay: d[1] };
+}
+
+/* Стик рулит стрелками. Кнопки справа эмулируют клавиши, удар на телефоне бьёт сразу. */
 (function setupTouchControls() {
   const hasFinePointer = !!(window.matchMedia && matchMedia('(pointer: fine)').matches);
   const coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches) ||
@@ -153,17 +169,20 @@ window.addEventListener('keyup', (e) => {
   const buttons = Array.from(document.querySelectorAll('.touch [data-key]'));
   const byKey = new Map();
   for (const btn of buttons) {
-    const k = btn.dataset.key;
+    const k = btn.dataset.key === 'Space' ? ' ' : btn.dataset.key;
     if (!byKey.has(k)) byKey.set(k, []);
     byKey.get(k).push(btn);
   }
+
+  const touchRoot = document.querySelector('.touch');
+  const vibrateKeys = { a: 1, s: 1, d: 1, w: 1, e: 1, super: 1 };
 
   // Один ключ может удерживаться несколькими пальцами — храним все pointerId.
   const held = new Map();
 
   function clearKey(k) {
     held.delete(k);
-    keys[k] = false;
+    if (k !== 'super') keys[k] = false;
     for (const btn of byKey.get(k) || []) btn.classList.remove('active');
   }
 
@@ -172,22 +191,119 @@ window.addEventListener('keyup', (e) => {
       if (ids.has(pointerId)) ids.delete(pointerId);
       if (ids.size === 0) clearKey(k);
     }
+    syncHotRight();
+  }
+
+  function syncHotRight() {
+    if (!touchRoot) return;
+    let any = false;
+    for (const [key, ids] of held) {
+      if (key === 'Enter') continue;
+      if (ids.size) any = true;
+    }
+    touchRoot.classList.toggle('hot-right', any);
+  }
+
+  const stickZone = document.getElementById('stickZone');
+  const stick = document.getElementById('stick');
+  const stickNub = document.getElementById('stickNub');
+  let stickPtr = null;
+  const stickAxis = { ArrowLeft: false, ArrowRight: false, ArrowUp: false, ArrowDown: false };
+
+  function setStickDir(ax, ay) {
+    const next = {
+      ArrowLeft: ax < 0,
+      ArrowRight: ax > 0,
+      ArrowUp: ay < 0,
+      ArrowDown: ay > 0
+    };
+    for (const name in next) {
+      if (next[name]) {
+        if (!keys[name]) pressed[name] = true;
+        keys[name] = true;
+      } else if (stickAxis[name]) {
+        keys[name] = false;
+        pressed[name] = false;
+      }
+      stickAxis[name] = next[name];
+    }
+  }
+
+  function releaseStick() {
+    stickPtr = null;
+    if (stick) stick.classList.remove('live');
+    if (stickNub) stickNub.style.transform = 'translate(0px, 0px)';
+    if (touchRoot) touchRoot.classList.remove('hot-left');
+    setStickDir(0, 0);
+  }
+
+  function moveStick(e) {
+    if (!stick) return;
+    const rect = stick.getBoundingClientRect();
+    const radius = rect.width / 2;
+    const dx = e.clientX - (rect.left + radius);
+    const dy = e.clientY - (rect.top + rect.height / 2);
+    const dist = Math.hypot(dx, dy);
+    const max = radius * 0.62;
+    const clamped = dist > max && dist > 0 ? max / dist : 1;
+    if (stickNub) {
+      stickNub.style.transform = 'translate(' + (dx * clamped) + 'px,' + (dy * clamped) + 'px)';
+    }
+    const axes = stickAxes(dx, dy, radius);
+    setStickDir(axes.ax, axes.ay);
+  }
+
+  if (stickZone) {
+    stickZone.addEventListener('contextmenu', (e) => e.preventDefault());
+    stickZone.addEventListener('pointerdown', (e) => {
+      if (stickPtr !== null) return;
+      e.preventDefault();
+      stickPtr = e.pointerId;
+      if (stick) stick.classList.add('live');
+      if (touchRoot) touchRoot.classList.add('hot-left');
+      try { stickZone.setPointerCapture(e.pointerId); } catch (_) {}
+      moveStick(e);
+      initAudio();
+    });
+    stickZone.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== stickPtr) return;
+      e.preventDefault();
+      moveStick(e);
+    });
+    stickZone.addEventListener('pointerup', (e) => {
+      if (e.pointerId !== stickPtr) return;
+      e.preventDefault();
+      releaseStick();
+    });
+    stickZone.addEventListener('pointercancel', (e) => {
+      if (e.pointerId !== stickPtr) return;
+      releaseStick();
+    });
   }
 
   function releaseAll() {
     for (const k of Array.from(held.keys())) clearKey(k);
+    syncHotRight();
+    releaseStick();
   }
 
   for (const btn of buttons) {
-    const k = btn.dataset.key;
+    const k = btn.dataset.key === 'Space' ? ' ' : btn.dataset.key;
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      if (k === 'super' && !btn.classList.contains('charged')) return;
       if (!held.has(k)) held.set(k, new Set());
       held.get(k).add(e.pointerId);
-      if (!keys[k]) pressed[k] = true;
-      keys[k] = true;
+      if (k === 'super') touchSuper = true;
+      else {
+        pressed[k] = true;
+        keys[k] = true;
+        if (k === 'd') touchShot = true;
+      }
       btn.classList.add('active');
-      if (navigator.vibrate) navigator.vibrate(8);
+      if (k !== 'Enter' && touchRoot) touchRoot.classList.add('hot-right');
+      if (vibrateKeys[k] && navigator.vibrate) navigator.vibrate(8);
       try { btn.setPointerCapture(e.pointerId); } catch (_) {}
       initAudio();
     });
@@ -202,9 +318,15 @@ window.addEventListener('keyup', (e) => {
     btn.addEventListener('lostpointercapture', (e) => releasePointer(e.pointerId));
   }
 
-  // Страховка от «залипших» стрелок после сворачивания, поворота или потери фокуса.
-  window.addEventListener('pointerup', (e) => releasePointer(e.pointerId));
-  window.addEventListener('pointercancel', (e) => releasePointer(e.pointerId));
+  // Страховка от залипшего стика и кнопок после сворачивания, поворота или потери фокуса.
+  window.addEventListener('pointerup', (e) => {
+    releasePointer(e.pointerId);
+    if (e.pointerId === stickPtr) releaseStick();
+  });
+  window.addEventListener('pointercancel', (e) => {
+    releasePointer(e.pointerId);
+    if (e.pointerId === stickPtr) releaseStick();
+  });
   window.addEventListener('blur', releaseAll);
   window.addEventListener('orientationchange', releaseAll);
   document.addEventListener('visibilitychange', () => {
@@ -239,11 +361,17 @@ window.addEventListener('keyup', (e) => {
       canvasEl.style.maxHeight = '';
       frameEl.style.width = '';
       frameEl.style.height = '';
+      frameEl.style.removeProperty('--touch-scale');
       return;
     }
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const scale = Math.min(w / canvasEl.width, h / canvasEl.height);
+    // Полоса шире кластера кнопок, чтобы удар и пас не закрывали ворота.
+    let side = 156;
+    if (w - side * 2 < 320) side = Math.max(96, Math.floor((w - 320) / 2));
+    const scale = Math.min((w - side * 2) / canvasEl.width, h / canvasEl.height);
+    const ui = Math.max(0.72, Math.min(1, (side - 6) / 152));
+    frameEl.style.setProperty('--touch-scale', ui.toFixed(3));
     frameEl.style.width = w + 'px';
     frameEl.style.height = h + 'px';
     canvasEl.style.width = Math.floor(canvasEl.width * scale) + 'px';
@@ -739,6 +867,11 @@ function handleTitle() {
 }
 
 function updateInput(dt) {
+  const shotNow = touchShot;
+  const superNow = touchSuper;
+  touchShot = false;
+  touchSuper = false;
+
   if (game.state === 'title') {
     handleTitle();
     return;
@@ -756,7 +889,7 @@ function updateInput(dt) {
     if (game.state === 'play') {
       game.state = 'pause';
       game.banner = 'ПАУЗА';
-      game.bannerSub = 'ENTER — продолжить';
+      game.bannerSub = mobileTouchDetected ? 'ПАУЗА — продолжить' : 'ENTER — продолжить';
     } else if (game.state === 'pause') {
       game.state = 'play';
       game.banner = '';
@@ -801,7 +934,10 @@ function updateInput(dt) {
   }
   if (pressed.d) {
     if (ball.owner === p) {
-      if (pendingShot && pendingShot.p === p) {
+      if (shotNow && !superNow) {
+        pendingShot = null;
+        shoot(p, 'normal');
+      } else if (!shotNow && !superNow && pendingShot && pendingShot.p === p) {
         pendingShot = null;
         if (teams[0].supers > 0) {
           teams[0].supers--;
@@ -811,12 +947,23 @@ function updateInput(dt) {
           game.bannerSub = 'ОСТАЛСЯ ОБЫЧНЫЙ УДАР';
           game.bannerT = 0.8;
         }
-      } else {
+      } else if (!shotNow && !superNow) {
         pendingShot = { p: p, t: 0.26 };
         sfx('menu');
       }
-    } else {
+    } else if (!superNow) {
       tackle(p, 'block');
+    }
+  }
+  if (superNow && ball.owner === p) {
+    pendingShot = null;
+    if (teams[0].supers > 0) {
+      teams[0].supers--;
+      shoot(p, 'super');
+    } else {
+      game.banner = 'НЕТ СУПЕРОВ';
+      game.bannerSub = 'ОСТАЛСЯ ОБЫЧНЫЙ УДАР';
+      game.bannerT = 0.8;
     }
   }
 
@@ -1983,7 +2130,12 @@ function superHolding() {
 
 function update(dt) {
   updateEffects(dt);
-  if (!superHolding()) updateInput(dt);
+  if (superHolding()) {
+    touchShot = false;
+    touchSuper = false;
+  } else {
+    updateInput(dt);
+  }
   updateSuperFx(dt);
   const fxActive = superHolding();
 
@@ -3067,15 +3219,25 @@ function drawTitle() {
 
   ctx.fillStyle = '#aeb4c2';
   ctx.font = '11px "Courier New", monospace';
-  ctx.fillText('← → локация · ↑ ↓ сложность', W / 2, 140);
-  ctx.fillText('ENTER — начать матч', W / 2, 160);
-
-  ctx.fillStyle = '#ffd34d';
-  ctx.font = 'bold 10px "Courier New", monospace';
-  ctx.fillText('СТРЕЛКИ — бег и направление удара', W / 2, 196);
-  ctx.fillStyle = '#d8d8c8';
-  ctx.fillText('A навес · S пас · D удар (D D — супер)', W / 2, 212);
-  ctx.fillText('W рывок · E финт · ПРОБЕЛ — игрок', W / 2, 228);
+  if (mobileTouchDetected) {
+    ctx.fillText('СТИК ← → локация · ↑ ↓ сложность', W / 2, 140);
+    ctx.fillText('ПАУЗА — начать матч', W / 2, 160);
+    ctx.fillStyle = '#ffd34d';
+    ctx.font = 'bold 10px "Courier New", monospace';
+    ctx.fillText('СТИК — бег и направление удара', W / 2, 196);
+    ctx.fillStyle = '#d8d8c8';
+    ctx.fillText('УДАР сразу · СУПЕР — своя кнопка', W / 2, 212);
+    ctx.fillText('ПАС · НАВЕС · РЫВОК · ФИНТ · СМЕНА', W / 2, 228);
+  } else {
+    ctx.fillText('← → локация · ↑ ↓ сложность', W / 2, 140);
+    ctx.fillText('ENTER — начать матч', W / 2, 160);
+    ctx.fillStyle = '#ffd34d';
+    ctx.font = 'bold 10px "Courier New", monospace';
+    ctx.fillText('СТРЕЛКИ — бег и направление удара', W / 2, 196);
+    ctx.fillStyle = '#d8d8c8';
+    ctx.fillText('A навес · S пас · D удар (D D — супер)', W / 2, 212);
+    ctx.fillText('W рывок · E финт · ПРОБЕЛ — игрок', W / 2, 228);
+  }
 }
 
 function draw() {
@@ -3121,7 +3283,17 @@ function loop(now) {
   last = now;
   if (dt > 0.05) dt = 0.05;
   update(dt);
+  syncTouchSuper();
   draw();
   requestAnimationFrame(loop);
+}
+
+function syncTouchSuper() {
+  const btn = document.querySelector('.touch .act-super');
+  if (!btn || !teams[0]) return;
+  const n = teams[0].supers | 0;
+  btn.classList.toggle('charged', n > 0);
+  const badge = btn.querySelector('.k');
+  if (badge) badge.textContent = String(n);
 }
 requestAnimationFrame(loop);

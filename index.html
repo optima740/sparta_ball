@@ -11,7 +11,7 @@
   <title>Sparta Ball — футбол без правил в браузере</title>
   <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
   <main class="wrap">
@@ -21,27 +21,21 @@
       <canvas id="game" width="480" height="272" aria-label="Игра в футбол"></canvas>
       <button class="fs-btn" id="fullscreen" type="button" aria-label="На весь экран">⛶</button>
       <div class="touch" aria-hidden="true">
-        <div class="pad">
-          <button class="tbtn arrow up" data-key="ArrowUp" type="button">▲</button>
-          <button class="tbtn arrow left" data-key="ArrowLeft" type="button">◀</button>
-          <button class="tbtn arrow down" data-key="ArrowDown" type="button">▼</button>
-          <button class="tbtn arrow right" data-key="ArrowRight" type="button">▶</button>
+        <div class="stick-zone" id="stickZone">
+          <div class="stick" id="stick">
+            <div class="stick-nub" id="stickNub"></div>
+          </div>
         </div>
         <div class="actions">
-          <div class="row">
-            <button class="tbtn act act-w" data-key="w" type="button">W</button>
-            <button class="tbtn act act-e" data-key="e" type="button">E</button>
-          </div>
-          <div class="row">
-            <button class="tbtn act act-a" data-key="a" type="button">A</button>
-            <button class="tbtn act act-s" data-key="s" type="button">S</button>
-            <button class="tbtn act act-d" data-key="d" type="button">D</button>
-          </div>
-          <div class="row">
-            <button class="tbtn small sw" data-key=" " type="button">ПРОБЕЛ</button>
-            <button class="tbtn small enter" data-key="Enter" type="button">ENTER</button>
-          </div>
+          <button class="tbtn act act-w" data-key="w" type="button" aria-label="Рывок"><span class="k">W</span><span class="n">РЫВОК</span></button>
+          <button class="tbtn act act-e" data-key="e" type="button" aria-label="Финт"><span class="k">E</span><span class="n">ФИНТ</span></button>
+          <button class="tbtn act act-a" data-key="a" type="button" aria-label="Навес"><span class="k">A</span><span class="n">НАВЕС</span></button>
+          <button class="tbtn act act-super" data-key="super" type="button" aria-label="Супер удар"><span class="k">3</span><span class="n">СУПЕР</span></button>
+          <button class="tbtn act act-space" data-key="Space" type="button" aria-label="Смена игрока"><span class="n">СМЕНА</span></button>
+          <button class="tbtn act act-s" data-key="s" type="button" aria-label="Пас"><span class="k">S</span><span class="n">ПАС</span></button>
+          <button class="tbtn act act-d" data-key="d" type="button" aria-label="Удар"><span class="k">D</span><span class="n">УДАР</span></button>
         </div>
+        <button class="tbtn pause-btn" data-key="Enter" type="button" aria-label="Старт или пауза">ПАУЗА</button>
       </div>
     </div>
 
@@ -50,7 +44,7 @@
       <p>Поверните экран<br>в альбомную ориентацию</p>
       <p class="hint-browser">Открыто в приложении? Откройте игру в браузере. Если кнопка не сработает — используйте меню приложения → «Открыть в браузере».</p>
       <button class="open-browser" id="openBrowser" type="button">Открыть в браузере</button>
-      <small class="hint-ver">v14</small>
+      <small class="hint-ver">v15</small>
     </div>
 
     <section class="help" aria-label="Подсказки по игре">
@@ -58,10 +52,11 @@
       <p><span class="lead">С МЯЧОМ:</span> <kbd>A</kbd> навес · <kbd>S</kbd> пас · <kbd>D</kbd> удар · <span class="combo"><kbd>D</kbd><kbd>D</kbd></span> супер · <kbd>W</kbd> рывок (тратит шкалу <b>бодрость</b>) · <kbd>E</kbd> финт</p>
       <p><span class="lead">БЕЗ МЯЧА:</span> <kbd>A</kbd> подкат · <kbd>S</kbd> придержать рукой (мягкий фол) · <kbd>D</kbd> блок/отбор ногой · <kbd>W</kbd> рывок (тратит шкалу <b>бодрость</b>) · <kbd>E</kbd> финт</p>
       <p><span class="lead">УПРАВЛЕНИЕ:</span> <kbd>ПРОБЕЛ</kbd> выбрать игрока (сам переключается на ближайшего к мячу) · <kbd>ENTER</kbd> старт/пауза · <kbd>R</kbd> рестарт</p>
+      <p><span class="lead">ТЕЛЕФОН:</span> стик слева — бег. <kbd>УДАР</kbd> бьёт сразу, <kbd>СУПЕР</kbd> отдельной кнопкой, рядом <kbd>ПАС</kbd> <kbd>СМЕНА</kbd> <kbd>НАВЕС</kbd> <kbd>РЫВОК</kbd> <kbd>ФИНТ</kbd>. Пауза вверху справа.</p>
       <p><span class="lead">МЕНЮ:</span> на стартовом экране <kbd>←</kbd> <kbd>→</kbd> меняют локацию (ШКОЛА / ТЕХНАРЬ), <kbd>↑</kbd> <kbd>↓</kbd> — сложность ИИ (ПОЙДЕТ / ЖОСКО / ОЧКО). Погоды нет.</p>
     </section>
   </main>
 
-  <script src="game.js?v=14"></script>
+  <script src="game.js?v=15"></script>
 </body>
 </html>
