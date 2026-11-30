@@ -69,7 +69,8 @@ const DIFFICULTIES = [
   }
 ];
 
-/* Фазы супер-удара: замирание → молния → разрыв сетки → надпись. */
+/* Фазы супер-удара: замирание → полёт → разрыв сетки → надпись. */
+const SUPER_FLIGHTS = ['bolt', 'rocket', 'dog'];
 const SUPER_FREEZE = 0.3;
 const SUPER_BOLT = 0.34;
 const SUPER_BURST = 0.22;
@@ -1095,6 +1096,7 @@ function startSuperFx(p) {
     team: p.team.id,
     shooter: p,
     keeper: downedKeeper,
+    flight: SUPER_FLIGHTS[Math.floor(Math.random() * SUPER_FLIGHTS.length)],
     dir: p.facing,
     phase: 'freeze',
     t: 0,
@@ -2056,6 +2058,41 @@ function roundedFieldPath(x, y, w, h, r) {
   ctx.closePath();
 }
 
+/* Серый силуэт памятника мужчины с вытянутой вбок рукой. */
+function drawMonument(x, y) {
+  ctx.fillStyle = '#5c6672';
+  ctx.fillRect(x - 6, y - 2, 13, 2);
+  ctx.fillRect(x - 5, y - 4, 11, 2);
+  ctx.fillStyle = '#98a3b0';
+  ctx.fillRect(x - 2, y - 13, 4, 9);
+  ctx.fillRect(x - 3, y - 15, 6, 2);
+  ctx.fillRect(x - 2, y - 18, 4, 3);
+  ctx.fillRect(x + 1, y - 13, 10, 2);
+  ctx.fillRect(x + 10, y - 14, 2, 4);
+  ctx.fillRect(x - 2, y - 4, 2, 2);
+  ctx.fillRect(x + 1, y - 4, 2, 2);
+}
+
+/* Небольшие горы на заднем плане TECHNARY, перед деревьями. */
+function drawMountains() {
+  const ridges = [
+    ['#2c443b', [[0, 50], [40, 44], [62, 49], [96, 42], [126, 48], [170, 40], [200, 47],
+                 [246, 42], [280, 48], [326, 41], [360, 47], [410, 43], [446, 48], [480, 42]]],
+    ['#1e352b', [[0, 56], [24, 48], [46, 55], [80, 49], [110, 54], [150, 47], [182, 54],
+                 [220, 48], [252, 55], [292, 48], [324, 54], [364, 49], [396, 55], [436, 48], [480, 54]]]
+  ];
+  for (const ridge of ridges) {
+    ctx.fillStyle = ridge[0];
+    ctx.beginPath();
+    ctx.moveTo(0, FIELD_T);
+    for (const pt of ridge[1]) ctx.lineTo(pt[0], pt[1]);
+    ctx.lineTo(W, FIELD_T);
+    ctx.closePath();
+    ctx.fill();
+  }
+  drawMonument(40, 44);
+}
+
 function drawBackdrop() {
   ctx.fillStyle = '#0b1a16';
   ctx.fillRect(0, HUD_H, W, FIELD_T - HUD_H);
@@ -2067,6 +2104,29 @@ function drawBackdrop() {
     ctx.fillRect(0, HUD_H + 7, W, 5);
     ctx.fillStyle = '#79b0bd';
     for (let x = 0; x < W; x += 18) ctx.fillRect(x + (x % 36 ? 4 : 0), HUD_H + 8, 9, 1);
+
+    // Жёлтый островок с растительностью посредине реки.
+    ctx.fillStyle = '#c99a3c';
+    ctx.beginPath();
+    ctx.ellipse(W / 2, HUD_H + 8, 28, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f2cd5c';
+    ctx.beginPath();
+    ctx.ellipse(W / 2, HUD_H + 7, 25, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffe6a0';
+    ctx.beginPath();
+    ctx.ellipse(W / 2 - 5, HUD_H + 6, 12, 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    for (const bx of [W / 2 - 16, W / 2 - 2, W / 2 + 15]) {
+      ctx.fillStyle = '#1d6b38';
+      ctx.fillRect(bx, HUD_H + 2, 2, 5);
+      ctx.fillStyle = '#2f9a4c';
+      ctx.fillRect(bx - 2, HUD_H + 1, 6, 2);
+      ctx.fillRect(bx - 1, HUD_H, 4, 2);
+    }
+  } else {
+    drawMountains();
   }
 
   for (let i = 0; i < 22; i++) {
@@ -2548,6 +2608,115 @@ function drawSuperBolt(fx) {
   ctx.restore();
 }
 
+/* Ракета: корпус в цвет команды, огонь и дым за хвостом. */
+function drawSuperRocket(fx) {
+  const teamColor = teams[fx.team] ? teams[fx.team].color : '#e84832';
+  const flick = 0.7 + Math.sin(fx.t * 34) * 0.3;
+  ctx.save();
+  ctx.translate(px(fx.bx), px(fx.by));
+  ctx.scale(fx.dir, 1);
+
+  ctx.globalAlpha = 0.35;
+  ctx.fillStyle = '#c9cdd6';
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.arc(-18 - i * 7 - ((fx.t * 26) % 7), Math.sin(fx.t * 12 + i) * 2, 3 + i, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  const flame = Math.round(10 * flick);
+  ctx.fillStyle = '#ff5a1f';
+  ctx.fillRect(-18 - flame, -3, flame + 6, 6);
+  ctx.fillStyle = '#ffb02e';
+  ctx.fillRect(-16 - Math.round(flame * 0.6), -2, Math.round(flame * 0.6) + 5, 4);
+  ctx.fillStyle = '#fff5a8';
+  ctx.fillRect(-15, -1, 5, 2);
+
+  ctx.fillStyle = '#dfe6ee';
+  ctx.fillRect(-12, -5, 20, 10);
+  ctx.fillStyle = teamColor;
+  ctx.fillRect(-6, -5, 5, 10);
+  ctx.fillStyle = '#98a4b3';
+  ctx.fillRect(-12, 3, 20, 2);
+
+  ctx.fillStyle = teamColor;
+  ctx.beginPath();
+  ctx.moveTo(8, -5);
+  ctx.lineTo(16, 0);
+  ctx.lineTo(8, 5);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#851e17';
+  ctx.beginPath();
+  ctx.moveTo(-10, -5); ctx.lineTo(-15, -11); ctx.lineTo(-4, -5); ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-10, 5); ctx.lineTo(-15, 11); ctx.lineTo(-4, 5); ctx.closePath(); ctx.fill();
+
+  ctx.fillStyle = '#0b0d12';
+  ctx.beginPath(); ctx.arc(3, 0, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#6fd0ff';
+  ctx.beginPath(); ctx.arc(3, 0, 2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+/* Пёс: rapidly moves its legs, tail and kicks up dust. */
+function drawSuperDog(fx) {
+  const teamColor = teams[fx.team] ? teams[fx.team].color : '#e84832';
+  const run = Math.sin(fx.t * 24);
+  const legA = Math.round(run * 3);
+  ctx.save();
+  ctx.translate(px(fx.bx), px(fx.by));
+  ctx.scale(fx.dir, 1);
+
+  ctx.globalAlpha = 0.4;
+  ctx.fillStyle = '#b99a6b';
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.arc(-14 - i * 5 - ((fx.t * 30) % 5), 5 + Math.sin(fx.t * 15 + i) * 2, 2 + i, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.strokeStyle = '#9a6a3a';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-11, -2);
+  ctx.lineTo(-16, -6 + Math.sin(fx.t * 20) * 3);
+  ctx.stroke();
+
+  ctx.fillStyle = '#7d5228';
+  ctx.fillRect(-8, 2 + legA, 3, 4 - legA);
+  ctx.fillRect(4, 2 - legA, 3, 4 + legA);
+  ctx.fillRect(-4, 2 - legA, 3, 4 + legA);
+  ctx.fillRect(7, 2 + legA, 3, 4 - legA);
+
+  ctx.fillStyle = '#b9824a';
+  ctx.fillRect(-11, -4, 20, 7);
+  ctx.fillStyle = '#8a5a2c';
+  ctx.fillRect(-11, 1, 20, 2);
+
+  ctx.fillStyle = teamColor;
+  ctx.fillRect(4, -4, 3, 7);
+  ctx.fillStyle = '#ffd34d';
+  ctx.fillRect(5, 1, 2, 2);
+
+  ctx.fillStyle = '#c99559';
+  ctx.fillRect(8, -7, 8, 8);
+  ctx.fillStyle = '#7d5228';
+  ctx.beginPath();
+  ctx.moveTo(9, -7); ctx.lineTo(8, -12); ctx.lineTo(13, -7); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#e6c79a';
+  ctx.fillRect(14, -3, 5, 4);
+  ctx.fillStyle = '#1a1a1a';
+  ctx.fillRect(18, -2, 2, 2);
+  ctx.fillStyle = '#0b0d12';
+  ctx.fillRect(13, -5, 2, 2);
+  ctx.restore();
+}
+
 function drawSuperBurst(fx) {
   const k = clamp(fx.t / SUPER_BURST, 0, 1);
   const gx = fx.dir > 0 ? W - 10 : 10;
@@ -2678,7 +2847,11 @@ function drawSuperFx() {
   const fx = game.superFx;
   if (!fx) return;
   if (fx.phase === 'freeze') drawSuperOval(fx);
-  else if (fx.phase === 'bolt') drawSuperBolt(fx);
+  else if (fx.phase === 'bolt') {
+    if (fx.flight === 'rocket') drawSuperRocket(fx);
+    else if (fx.flight === 'dog') drawSuperDog(fx);
+    else drawSuperBolt(fx);
+  }
   else if (fx.phase === 'burst') drawSuperBurst(fx);
   else if (fx.phase === 'word') drawHerality(fx);
   else if (fx.phase === 'mock') drawMockCloud(fx);
