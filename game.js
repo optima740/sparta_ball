@@ -80,12 +80,12 @@ const SUPER_WORD = SUPER_WORD_IN + SUPER_WORD_HOLD + SUPER_WORD_OUT;
 const SUPER_MOCK = 2.4;
 const FOUL_POPUP_TIME = 1.8;
 const CONCEDE_POPUP_TIME = 2.2;
-const HOLD_TAUNT_TIME = 2;
+const HOLD_TAUNT_TIME = 1;
 const HOLD_TAUNT_REPEAT = 3;
 const HOLD_POPUP_TIME = 2;
 const HOLD_LINES = [
   'САМ',
-  'СМОТРИ, ТУТ',
+  'СМОТРИ ТУТ',
   'ВЕШАЙ',
   'НЕ ТАНЦУЙ, ОТДАЙ',
   'ВОДИЛА',
