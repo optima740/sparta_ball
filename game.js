@@ -104,43 +104,134 @@ window.addEventListener('keyup', (e) => {
 
 /* Сенсорные кнопки просто эмулируют те же клавиши, что и клавиатура. */
 (function setupTouchControls() {
-  const coarse = (window.matchMedia && matchMedia('(pointer: coarse)').matches) ||
-    (navigator.maxTouchPoints || 0) > 0;
+  const hasFinePointer = !!(window.matchMedia && matchMedia('(pointer: fine)').matches);
+  const coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches) ||
+    ((navigator.maxTouchPoints || 0) > 0 && !hasFinePointer);
   if (coarse) document.body.classList.add('touch-ui');
 
-  for (const btn of document.querySelectorAll('.touch [data-key]')) {
+  const buttons = Array.from(document.querySelectorAll('.touch [data-key]'));
+  const byKey = new Map();
+  for (const btn of buttons) {
     const k = btn.dataset.key;
-    const down = (e) => {
+    if (!byKey.has(k)) byKey.set(k, []);
+    byKey.get(k).push(btn);
+  }
+
+  // Один ключ может удерживаться несколькими пальцами — храним все pointerId.
+  const held = new Map();
+
+  function clearKey(k) {
+    held.delete(k);
+    keys[k] = false;
+    for (const btn of byKey.get(k) || []) btn.classList.remove('active');
+  }
+
+  function releasePointer(pointerId) {
+    for (const [k, ids] of held) {
+      if (ids.has(pointerId)) ids.delete(pointerId);
+      if (ids.size === 0) clearKey(k);
+    }
+  }
+
+  function releaseAll() {
+    for (const k of Array.from(held.keys())) clearKey(k);
+  }
+
+  for (const btn of buttons) {
+    const k = btn.dataset.key;
+    btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      if (!held.has(k)) held.set(k, new Set());
+      held.get(k).add(e.pointerId);
       if (!keys[k]) pressed[k] = true;
       keys[k] = true;
-      btn.classList.add('down');
+      btn.classList.add('active');
       if (navigator.vibrate) navigator.vibrate(8);
       try { btn.setPointerCapture(e.pointerId); } catch (_) {}
       initAudio();
-    };
-    const up = (e) => {
+    });
+    btn.addEventListener('pointerup', (e) => {
       e.preventDefault();
-      keys[k] = false;
-      btn.classList.remove('down');
-    };
-    btn.addEventListener('pointerdown', down);
-    btn.addEventListener('pointerup', up);
-    btn.addEventListener('pointercancel', up);
-    btn.addEventListener('lostpointercapture', up);
+      releasePointer(e.pointerId);
+    });
+    btn.addEventListener('pointercancel', (e) => {
+      e.preventDefault();
+      releasePointer(e.pointerId);
+    });
+    btn.addEventListener('lostpointercapture', (e) => releasePointer(e.pointerId));
   }
+
+  // Страховка от «залипших» стрелок после сворачивания, поворота или потери фокуса.
+  window.addEventListener('pointerup', (e) => releasePointer(e.pointerId));
+  window.addEventListener('pointercancel', (e) => releasePointer(e.pointerId));
+  window.addEventListener('blur', releaseAll);
+  window.addEventListener('orientationchange', releaseAll);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) releaseAll();
+  });
+
+  // Запрещаем двойной тап и системные жесты масштабирования на iOS/Android.
+  document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+  for (const evt of ['gesturestart', 'gesturechange', 'gestureend']) {
+    document.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
+  }
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches && e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
 
   const fs = document.getElementById('fullscreen');
   if (fs) {
+    const isFullscreen = () => !!(
+      document.fullscreenElement || document.webkitFullscreenElement ||
+      document.mozFullScreenElement || document.msFullscreenElement
+    );
+    const syncFsButton = () => {
+      const active = isFullscreen();
+      fs.textContent = active ? '✕' : '⛶';
+      fs.setAttribute('aria-label', active ? 'Выйти из полноэкранного режима' : 'На весь экран');
+    };
+    const fsError = () => {
+      game.banner = 'НЕТ FULLSCREEN';
+      game.bannerSub = 'Попробуйте Chrome или Safari';
+      game.bannerT = 1.5;
+    };
+    const requestFs = () => {
+      for (const el of [document.documentElement, document.body]) {
+        const fn = el && (
+          el.requestFullscreen || el.webkitRequestFullscreen ||
+          el.mozRequestFullScreen || el.msRequestFullscreen
+        );
+        if (!fn) continue;
+        try {
+          const res = fn.call(el);
+          if (res && typeof res.catch === 'function') res.catch(fsError);
+        } catch (err) {
+          fsError();
+        }
+        return;
+      }
+      fsError();
+    };
+    const exitFs = () => {
+      const fn = document.exitFullscreen || document.webkitExitFullscreen ||
+        document.mozCancelFullScreen || document.msExitFullscreen;
+      if (!fn) return;
+      try {
+        const res = fn.call(document);
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+      } catch (err) { /* уже вышли */ }
+    };
+
     fs.addEventListener('click', (e) => {
       e.preventDefault();
-      const el = document.documentElement;
-      if (!document.fullscreenElement) {
-        if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
-      } else if (document.exitFullscreen) {
-        document.exitFullscreen().catch(() => {});
-      }
+      e.stopPropagation();
+      if (isFullscreen()) exitFs();
+      else requestFs();
     });
+    for (const evt of ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange']) {
+      document.addEventListener(evt, syncFsButton);
+    }
+    syncFsButton();
   }
 })();
 
@@ -1152,28 +1243,33 @@ function scoreGoal(teamIndex) {
   // Гол восполняет запас супер-ударов забившей команды, не сбивая бонус перерыва.
   teams[teamIndex].supers = Math.max(teams[teamIndex].supers, SUPER_LIMIT);
   const goalIndex = teamIndex === 0 ? 1 : 0;
-  // Реплика от команды, которая пропустила: облачко всплывает над её вратарём.
+  // Под «ГОЛ!!!» всегда подписываем команду, которая забила.
+  game.banner = 'ГОЛ!!!';
+  game.bannerSub = teams[teamIndex].name;
+
+  // Реплики от полевых игроков пропустившей команды (вратарь не говорит).
   const conceded = teams[goalIndex];
-  const gk = conceded.players.find((q) => q.role === 'gk');
-  spawnPopup(
-    CONCEDE_LINES[Math.floor(Math.random() * CONCEDE_LINES.length)],
-    gk ? gk.x : (goalIndex === 0 ? FIELD_L + 24 : FIELD_R - 24),
-    (gk ? gk.y : (GOAL_T + GOAL_B) / 2) - 24,
-    '#ff8b6a',
-    CONCEDE_POPUP_TIME
-  );
+  const fieldPlayers = conceded.players
+    .filter((q) => q.role !== 'gk')
+    .sort((a, b) => Math.hypot(a.x - ball.x, a.y - ball.y) - Math.hypot(b.x - ball.x, b.y - ball.y));
+  for (const p of fieldPlayers.slice(0, 2)) {
+    spawnPopup(
+      CONCEDE_LINES[Math.floor(Math.random() * CONCEDE_LINES.length)],
+      p.x,
+      p.y - 24,
+      '#ff8b6a',
+      CONCEDE_POPUP_TIME
+    );
+  }
+
   if (torn) {
     goals[goalIndex].netTorn = 1.8;
     game.shake = 0.35;
     game.flash = 0.18;
-    game.banner = 'СЕТКА РВЁТСЯ!';
-    game.bannerSub = 'ГОЛ!!!';
     burst(ball.x, ball.y, '#ffffff', 22);
     sfx('tear');
     setTimeout(() => sfx('goal'), 120);
   } else {
-    game.banner = 'ГОЛ!!!';
-    game.bannerSub = teams[teamIndex].name;
     burst(ball.x, ball.y, '#ffd34d', 12);
     sfx('goal');
   }

@@ -1,4 +1,9 @@
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
 
 :root {
   --ink: #090b10;
@@ -14,6 +19,8 @@ html, body {
   min-height: 100%;
   touch-action: none;
   overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
@@ -117,11 +124,15 @@ canvas {
 
 .touch .actions {
   right: 10px;
-  width: 176px;
+  width: 200px;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-content: flex-end;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.touch .actions .row {
+  display: flex;
   gap: 8px;
 }
 
@@ -137,7 +148,7 @@ canvas {
   cursor: pointer;
 }
 
-.tbtn.down {
+.tbtn.active {
   background: var(--red);
   color: #fff;
   transform: translateY(2px);
@@ -169,8 +180,13 @@ canvas {
 }
 
 .tbtn.act-a { color: #8ce38c; }
+.tbtn.act-w { color: #4da6ff; }
 .tbtn.act-s { color: #ffd34d; }
+.tbtn.act-e { color: #3d9b50; }
 .tbtn.act-d { color: #ff5b4a; }
+
+.tbtn.enter { width: 80px; }
+.tbtn.sw { width: 104px; }
 
 .rotate-hint {
   position: fixed;
