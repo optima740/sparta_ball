@@ -23,7 +23,7 @@ const TECH_GOAL_B = 180;
 let GOAL_T = SCHOOL_GOAL_T;
 let GOAL_B = SCHOOL_GOAL_B;
 const MATCH_TIME = 90;
-const SUPER_LIMIT = 2;
+const SUPER_LIMIT = 3;
 const STAMINA_MAX = 100;
 const DASH_DRAIN = 90;
 const STAMINA_RECOVER = 22;
@@ -1320,8 +1320,9 @@ function collideWithPlayers() {
 function scoreGoal(teamIndex) {
   const torn = ball.superValid;
   teams[teamIndex].score++;
-  // Гол восполняет запас супер-ударов забившей команды, не сбивая бонус перерыва.
-  teams[teamIndex].supers = Math.max(teams[teamIndex].supers, SUPER_LIMIT);
+  // Любой гол в любые ворота обновляет запас супер-ударов обеим командам.
+  teams[0].supers = SUPER_LIMIT;
+  teams[1].supers = SUPER_LIMIT;
   const goalIndex = teamIndex === 0 ? 1 : 0;
   // Под «ГОЛ!!!» всегда подписываем команду, которая забила.
   game.banner = 'ГОЛ!!!';
@@ -1735,8 +1736,9 @@ function update(dt) {
         game.time = MATCH_TIME;
         teams[0].attackDir = -1;
         teams[1].attackDir = 1;
-        teams[0].supers++;
-        teams[1].supers++;
+        // После перерыва запас супер-ударов снова становится полным.
+        teams[0].supers = SUPER_LIMIT;
+        teams[1].supers = SUPER_LIMIT;
         game.state = 'halftime';
         game.goalTimer = 2.2;
         game.banner = 'ПЕРЕРЫВ';
