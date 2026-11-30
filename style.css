@@ -242,6 +242,14 @@ body.touch-ui .rotate-hint .open-browser:active {
   color: var(--ink);
 }
 
+body.touch-ui .rotate-hint .hint-ver {
+  display: block;
+  margin-top: -12px;
+  color: #6f788a;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
 /* Fallback для iPhone Safari: Fullscreen API для обычных элементов недоступен. */
 body.fake-fullscreen {
   overflow: hidden;
