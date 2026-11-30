@@ -78,6 +78,7 @@ const SUPER_WORD_HOLD = 0.9;
 const SUPER_WORD_OUT = 0.4;
 const SUPER_WORD = SUPER_WORD_IN + SUPER_WORD_HOLD + SUPER_WORD_OUT;
 const SUPER_MOCK = 2.4;
+const GOAL_SHAKE_TIME = 0.7;
 const FOUL_POPUP_TIME = 1.8;
 const CONCEDE_POPUP_TIME = 2.2;
 const HOLD_TAUNT_TIME = 1;
@@ -479,7 +480,8 @@ const teams = [
   makeTeam(1, 'ДРУГОЙ ДВОР', '#ecece0', '#6f7887', ['shuriken', 'coin', 'fire', 'banana', 'nut'])
 ];
 
-const goals = [{ netTorn: 0 }, { netTorn: 0 }];
+const goals = [{ netTorn: 0, shakeT: 0 }, { netTorn: 0, shakeT: 0 }];
+const netPieces = [];
 
 const ball = {
   x: W / 2, y: H / 2,
@@ -593,6 +595,9 @@ function resetPositions() {
   game.holdTauntT = 0;
   goals[0].netTorn = 0;
   goals[1].netTorn = 0;
+  goals[0].shakeT = 0;
+  goals[1].shakeT = 0;
+  netPieces.length = 0;
   resetBall();
 }
 
@@ -1421,9 +1426,11 @@ function scoreGoal(teamIndex) {
   }
 
   if (torn) {
-    // Рвётся сетка тех ворот, в которые реально попал мяч.
+    // Рвётся и трясётся сетка тех ворот, в которые реально попал мяч.
     const goalSide = ball.x < W / 2 ? 0 : 1;
     goals[goalSide].netTorn = 1.8;
+    goals[goalSide].shakeT = GOAL_SHAKE_TIME;
+    netBurst(goalSide, ball.y);
     game.shake = 0.35;
     game.flash = 0.18;
     burst(ball.x, ball.y, '#ffffff', 22);
@@ -1597,6 +1604,28 @@ function burst(x, y, color, count) {
   }
 }
 
+/* Осколки порванной сетки: мелкие светлые нити разлетаются от ворот. */
+function netBurst(side, y) {
+  const gw = game.location === 1 ? 8 : 10;
+  const gx = side === 0 ? 2 : W - 2 - gw;
+  const cy = clamp(y, GOAL_T + 4, GOAL_B - 4);
+  const outward = side === 0 ? -1 : 1;
+  for (let i = 0; i < 20; i++) {
+    const life = rand(0.6, 1.3);
+    netPieces.push({
+      x: gx + gw / 2 + rand(-gw / 2, gw / 2),
+      y: cy + rand(-14, 14),
+      vx: outward * rand(35, 150) + rand(-30, 30),
+      vy: rand(-130, 70),
+      rot: rand(0, Math.PI * 2),
+      vr: rand(-9, 9),
+      len: rand(2, 6),
+      life: life,
+      maxLife: life
+    });
+  }
+}
+
 function spawnPopup(text, x, y, color, life) {
   popups.push({
     text: text,
@@ -1734,7 +1763,20 @@ function updateEffects(dt) {
     if (q.t >= q.life) popups.splice(i, 1);
   }
   for (const g of goals) {
-    if (g.netTorn > 0) g.netTorn -= dt;
+    if (g.netTorn > 0) g.netTorn = Math.max(0, g.netTorn - dt);
+    if (g.shakeT > 0) g.shakeT = Math.max(0, g.shakeT - dt);
+  }
+  for (let i = netPieces.length - 1; i >= 0; i--) {
+    const q = netPieces[i];
+    q.life -= dt;
+    if (q.life <= 0) {
+      netPieces.splice(i, 1);
+      continue;
+    }
+    q.x += q.vx * dt;
+    q.y += q.vy * dt;
+    q.vy += 120 * dt;
+    q.rot += q.vr * dt;
   }
   if (game.shake > 0) game.shake -= dt;
   if (game.flash > 0) game.flash -= dt;
@@ -1994,6 +2036,11 @@ function drawGoals() {
     const gh = GOAL_B - GOAL_T;
 
     ctx.save();
+    if (goals[side].shakeT > 0) {
+      const k = clamp(goals[side].shakeT / GOAL_SHAKE_TIME, 0, 1);
+      ctx.translate(rand(-3, 3) * k, rand(-2, 2) * k);
+    }
+    ctx.save();
     if (rounded) {
       roundedFieldPath(gx, gy, gw, gh, 4);
       ctx.fillStyle = '#101116';
@@ -2040,6 +2087,7 @@ function drawGoals() {
       ctx.lineWidth = 2;
       ctx.stroke();
     }
+    ctx.restore();
   }
 }
 
@@ -2492,6 +2540,22 @@ function drawParticles() {
   ctx.globalAlpha = 1;
 }
 
+function drawNetPieces() {
+  ctx.save();
+  ctx.strokeStyle = '#dcdccb';
+  ctx.lineWidth = 1;
+  for (const q of netPieces) {
+    ctx.globalAlpha = clamp(q.life / q.maxLife * 1.4, 0, 1);
+    const c = Math.cos(q.rot) * q.len / 2;
+    const s = Math.sin(q.rot) * q.len / 2;
+    ctx.beginPath();
+    ctx.moveTo(px(q.x - c), px(q.y - s));
+    ctx.lineTo(px(q.x + c), px(q.y + s));
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawHUD() {
   ctx.fillStyle = '#0b0d12';
   ctx.fillRect(0, 0, W, HUD_H);
@@ -2599,6 +2663,7 @@ function draw() {
   drawPlayers();
   drawBall();
   drawParticles();
+  drawNetPieces();
   drawHUD();
 
   const cinematicText = game.superFx &&
