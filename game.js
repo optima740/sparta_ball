@@ -347,17 +347,17 @@ window.addEventListener('keyup', (e) => {
     const android = /Android/i.test(ua);
 
     if (ios) {
-      // Разные версии iOS и разные оболочки пускают разные схемы.
-      const bare = url.replace(/^https?:\/\//i, '');
+      // Важно: схема должна содержать полный URL — x-safari-https://...
+      // Форма x-safari-domain/... оболочка может принять за хост
+      // x-safari-optima740.github.io и показать 404 GitHub Pages.
       const schemes = [
-        'x-safari-' + bare,
-        'x-safari-https://' + bare,
+        'x-safari-' + url,
         'com-apple-mobilesafari-tab:' + url
       ];
       schemes.forEach((target, i) => {
         setTimeout(() => { window.location.href = target; }, i * 500);
       });
-      setTimeout(() => { window.open(url, '_blank'); }, 1500);
+      setTimeout(() => { window.open(url, '_blank'); }, 1000);
       return;
     }
 
