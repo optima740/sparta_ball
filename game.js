@@ -77,19 +77,20 @@ const SUPER_WORD_IN = 0.3;
 const SUPER_WORD_HOLD = 0.9;
 const SUPER_WORD_OUT = 0.4;
 const SUPER_WORD = SUPER_WORD_IN + SUPER_WORD_HOLD + SUPER_WORD_OUT;
-const SUPER_MOCK = 2.4;
+const SUPER_MOCK = 1.5;
 const GOAL_SHAKE_TIME = 0.7;
 const GOAL_SHAKE_X = 7;
 const GOAL_SHAKE_Y = 5;
-const FOUL_POPUP_TIME = 1.8;
-const CONCEDE_POPUP_TIME = 2.2;
-const OWN_GOAL_POPUP_TIME = 2.2;
+const FOUL_POPUP_TIME = 1.5;
+const CONCEDE_POPUP_TIME = 1.5;
+const OWN_GOAL_POPUP_TIME = 1.5;
 const OWN_GOAL_LINE = 'СМОТРИ КУДА БЬЕШЬ';
-const COUNTER_POPUP_TIME = 1.8;
+const COUNTER_POPUP_TIME = 1.5;
 const COUNTER_LINE = 'ВСТРЕЧАЙТЕ!';
+const COUNTER_PENDING_TIME = 6;
 const HOLD_TAUNT_TIME = 1;
 const HOLD_TAUNT_REPEAT = 3;
-const HOLD_POPUP_TIME = 2;
+const HOLD_POPUP_TIME = 1.5;
 const HOLD_LINES = [
   'САМ',
   'СМОТРИ ТУТ',
@@ -534,6 +535,7 @@ const game = {
   bannerT: 0,
   banner: '',
   bannerSub: '',
+  bannerSub2: '',
   shake: 0,
   flash: 0,
   switchTimer: 0,
@@ -544,7 +546,8 @@ const game = {
   kickoffP: null,
   holdP: null,
   holdT: 0,
-  holdTauntT: 0
+  holdTauntT: 0,
+  counterPending: null
 };
 
 // На сенсорных устройствах сразу включаем самый простой уровень.
@@ -678,12 +681,14 @@ function startMatch() {
   game.half = 1;
   game.superFx = null;
   popups.length = 0;
+  game.counterPending = null;
   game.gkControl = false;
   GOAL_T = game.location === 0 ? SCHOOL_GOAL_T : TECH_GOAL_T;
   GOAL_B = game.location === 0 ? SCHOOL_GOAL_B : TECH_GOAL_B;
   game.state = 'play';
   game.banner = 'СВИСТОК!';
   game.bannerSub = 'ВПЕРЁД, СПАРТА!';
+  game.bannerSub2 = '';
   game.goalTimer = 1.2;
   game.bannerT = 1.2;
   game.nextKickoff = 0;
@@ -708,6 +713,13 @@ function updateInput(dt) {
   if (game.state === 'title') {
     handleTitle();
     return;
+  }
+
+  // На экране завершения матча стрелки меняют локацию для следующей игры.
+  if (game.state === 'end' && (pressed.ArrowLeft || pressed.ArrowRight)) {
+    game.location = (game.location + (pressed.ArrowRight ? 1 : -1) + locations.length) % locations.length;
+    game.bannerSub2 = '← → — ВЫБРАТЬ ЛОКАЦИЮ: ' + locations[game.location];
+    sfx('menu');
   }
 
   if (pressed.Enter) {
@@ -929,7 +941,7 @@ function grabOpponent(p) {
   target.vx *= 0.2;
   target.vy *= 0.2;
   if (ball.owner === target) {
-    counterattackPopup(target);
+    armCounterattack(target);
     ball.owner = null;
     ball.lastKicker = p;
     ball.vx = p.facing * 45;
@@ -959,7 +971,7 @@ function checkTackles() {
         b.hitCool = 1;
         a.tackleT = 0;
         if (ball.owner === b) {
-          counterattackPopup(b);
+          armCounterattack(b);
           ball.owner = null;
           ball.lastKicker = a;
           ball.vx = a.facing * 70;
@@ -987,7 +999,7 @@ function checkGKSteals() {
     if (!gk || gk.stun > 0 || gk.hitCool > 0 || gk.gkStealCd > 0) continue;
     if (Math.hypot(gk.x - carrier.x, gk.y - carrier.y) > DIFFICULTIES[game.difficulty].gkStealRange) continue;
 
-    counterattackPopup(carrier);
+    armCounterattack(carrier);
     gk.gkStealCd = GK_STEAL_CD;
     carrier.stun = 0.45;
     carrier.hitCool = 0.6;
@@ -1416,6 +1428,7 @@ function goalScorer(side) {
 
 function scoreGoal(teamIndex) {
   const torn = ball.superValid;
+  game.counterPending = null;
   // Свой гол: последний коснулся мяча игрок команды, которой он забил.
   const ownGoal = !!ball.lastKicker && ball.lastKicker.team.id !== teamIndex;
   teams[teamIndex].score++;
@@ -1667,10 +1680,49 @@ function spawnPopup(text, x, y, color, life) {
   });
 }
 
-/* Игрок, у которого отобрали мяч, предупреждает своих о контратаке. */
+/* Реплика «ВСТРЕЧАЙТЕ!»: игрок, у которого отобрали мяч, предупреждает своих.
+   Облачко появляется один раз — когда соперник действительно доводит мяч
+   до центральной линии и уходит в контратаку. */
 function counterattackPopup(loser) {
   if (!loser) return;
+  if (popups.some((p) => p.text === COUNTER_LINE)) return;
   spawnPopup(COUNTER_LINE, loser.x, loser.y - 24, '#ff9c6a', COUNTER_POPUP_TIME);
+}
+
+function armCounterattack(loser) {
+  game.counterPending = null;
+  if (!loser || !loser.team) return;
+  const attackDir = loser.team.attackDir;
+  // Отбор должен произойти на чужой половине для потерявшего мяч игрока.
+  const inOppHalf = attackDir > 0 ? ball.x > W / 2 : ball.x < W / 2;
+  if (!inOppHalf) return;
+  game.counterPending = {
+    loser: loser,
+    thiefTeamId: 1 - loser.team.id,
+    dir: -attackDir,
+    t: COUNTER_PENDING_TIME
+  };
+}
+
+function updateCounterattack(dt) {
+  const c = game.counterPending;
+  if (!c) return;
+  c.t -= dt;
+  if (c.t <= 0) {
+    game.counterPending = null;
+    return;
+  }
+  const owner = ball.owner;
+  if (!owner) return;
+  if (owner.team.id === c.loser.team.id) {
+    // Свои вернули мяч — контратаки не было.
+    game.counterPending = null;
+    return;
+  }
+  if (owner.team.id === c.thiefTeamId && (ball.x - W / 2) * c.dir > 0) {
+    counterattackPopup(c.loser);
+    game.counterPending = null;
+  }
 }
 
 /* Партнёры кричат активному игроку, если он долго ведёт мяч и не отдаёт пас. */
@@ -1885,6 +1937,7 @@ function update(dt) {
       checkTackles();
       autoSwitch(dt);
       updateHoldTaunt(dt);
+      updateCounterattack(dt);
     }
 
     if (!fxActive && game.time <= 0) {
@@ -1907,6 +1960,7 @@ function update(dt) {
         game.banner = teams[0].score > teams[1].score ? 'СПАРТА ВЫНЕСЛА ВСЕХ!' :
                       (teams[0].score < teams[1].score ? 'СПАРТА СЛЕТЕЛА' : 'НИЧЬЯ');
         game.bannerSub = 'R / ENTER — ещё матч';
+        game.bannerSub2 = '← → — ВЫБРАТЬ ЛОКАЦИЮ: ' + locations[game.location];
         sfx('goal');
       }
     }
@@ -2642,8 +2696,9 @@ function drawHUD() {
 
 function drawBanner() {
   if (!game.banner) return;
+  const extraLine = game.state === 'end' && !!game.bannerSub2;
   ctx.fillStyle = 'rgba(8,10,16,.72)';
-  ctx.fillRect(60, 106, W - 120, 52);
+  ctx.fillRect(60, 106, W - 120, extraLine ? 68 : 52);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#ffd34d';
@@ -2653,6 +2708,11 @@ function drawBanner() {
     ctx.fillStyle = '#ecece0';
     ctx.font = 'bold 10px "Courier New", monospace';
     ctx.fillText(game.bannerSub, W / 2, 144);
+  }
+  if (extraLine) {
+    ctx.fillStyle = '#9dff9d';
+    ctx.font = 'bold 10px "Courier New", monospace';
+    ctx.fillText(game.bannerSub2, W / 2, 162);
   }
 }
 
