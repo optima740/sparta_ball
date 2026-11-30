@@ -250,10 +250,13 @@ body.touch-ui .rotate-hint {
   display: none;
 }
 
-@media (orientation: portrait) {
-  body.touch-ui .rotate-hint {
-    display: flex;
-  }
+body.touch-ui.portrait .rotate-hint {
+  display: flex;
+}
+
+/* Класс выставляет JS по innerWidth/innerHeight — Safari не всегда обновляет media query. */
+body.touch-ui.landscape .rotate-hint {
+  display: none !important;
 }
 
 /* Альбомный режим на телефоне: поле на весь экран, подсказки скрыты. */
@@ -329,6 +332,43 @@ body.touch-ui .rotate-hint {
   body.touch-ui .fs-btn,
   body.touch-ui .touch { display: block; }
 }
+
+/* Тот же альбомный режим, но по JS-классу: работает, если Safari
+   открыл страницу по ссылке и не обновил CSS orientation. */
+body.touch-ui.landscape {
+  padding: 0;
+  align-items: center;
+}
+
+body.touch-ui.landscape .wrap { width: 100vw; }
+
+body.touch-ui.landscape h1,
+body.touch-ui.landscape .help { display: none; }
+
+body.touch-ui.landscape .frame {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+body.touch-ui.landscape canvas {
+  width: min(100vw, calc(100vh * 480 / 272));
+  width: min(100vw, calc(100dvh * 480 / 272));
+  height: auto;
+  max-width: 100vw;
+  max-height: 100vh;
+  max-height: 100dvh;
+}
+
+body.touch-ui.landscape .fs-btn,
+body.touch-ui.landscape .touch { display: block; }
 
 .help {
   margin-top: 26px;

@@ -202,13 +202,24 @@ window.addEventListener('keyup', (e) => {
   // Двойной тап не должен увеличивать экран, но pinch-зум оставляем доступным.
   document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
 
+  // Safari после перехода по ссылке может не обновить media query ориентации.
+  // Ориентируемся на реальные размеры окна и дублируем состояние классом на body.
+  function syncOrientation() {
+    const w = window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || 0;
+    const h = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 0;
+    const landscape = w > h;
+    document.body.classList.toggle('landscape', landscape);
+    document.body.classList.toggle('portrait', !landscape);
+    return landscape;
+  }
+
   // Safari плохо считает dvh/calc в альбомном режиме — задаём размеры напрямую.
   const canvasEl = document.getElementById('game');
   const frameEl = document.querySelector('.frame');
   function fitMobile() {
+    const landscape = syncOrientation();
     if (!canvasEl || !frameEl) return;
     const touch = document.body.classList.contains('touch-ui');
-    const landscape = !!(window.matchMedia && matchMedia('(orientation: landscape)').matches);
     if (!touch || !landscape) {
       canvasEl.style.width = '';
       canvasEl.style.height = '';
@@ -231,7 +242,11 @@ window.addEventListener('keyup', (e) => {
   window.addEventListener('resize', fitMobile);
   window.addEventListener('orientationchange', () => setTimeout(fitMobile, 120));
   if (window.visualViewport) window.visualViewport.addEventListener('resize', fitMobile);
+  window.addEventListener('load', () => setTimeout(fitMobile, 120));
   fitMobile();
+  // Safari иногда применяет альбомную раскладку только после следующего кадра.
+  setTimeout(fitMobile, 200);
+  setTimeout(fitMobile, 600);
 
   const fs = document.getElementById('fullscreen');
   if (fs) {
