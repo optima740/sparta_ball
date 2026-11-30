@@ -94,8 +94,23 @@ const keys = Object.create(null);
 const pressed = Object.create(null);
 let mobileTouchDetected = false;
 
+// Игровые клавиши привязаны к физическим позициям, а не к символам раскладки.
+// Поэтому A/S/D/W/E/R работают одинаково на русской, английской и любой другой раскладке.
+const CODE_KEYS = {
+  KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyE: 'e', KeyR: 'r',
+  Space: ' ', Enter: 'Enter', NumpadEnter: 'Enter',
+  ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight'
+};
+
+// Запасной вариант для браузеров без event.code: раскладка ЙЦУКЕН -> QWERTY.
+const RU_FALLBACK = {
+  'ц': 'w', 'у': 'e', 'ф': 'a', 'ы': 's', 'в': 'd', 'к': 'r'
+};
+
 function keyName(e) {
-  return e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (e.code && CODE_KEYS[e.code]) return CODE_KEYS[e.code];
+  const k = e.key && e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  return RU_FALLBACK[k] || k;
 }
 
 window.addEventListener('keydown', (e) => {
