@@ -160,7 +160,7 @@ canvas {
   position: absolute;
   right: max(6px, env(safe-area-inset-right));
   bottom: max(8px, env(safe-area-inset-bottom));
-  width: 152px;
+  width: 190px;
   height: 200px;
   pointer-events: none;
   transform: scale(var(--touch-scale, 1));
@@ -230,50 +230,29 @@ canvas {
   box-shadow: none;
 }
 
-.act-d { width: 68px; height: 68px; left: 80px; bottom: 0; color: #ff5b4a; }
+.act-d { width: 68px; height: 68px; left: auto; right: 52px; bottom: 0; color: #ff5b4a; }
 .act-d .n { font-size: 12px; }
 .act-d.active { background: #ff5b4a; color: #fff; }
 
-.act-s { width: 56px; height: 56px; left: 12px; bottom: 6px; color: #ffd34d; }
+.act-s { width: 56px; height: 56px; left: auto; right: 128px; bottom: 6px; color: #ffd34d; }
 .act-s .n { font-size: 11px; }
 .act-s.active { background: #ffd34d; color: #1b1404; }
 
-.act-space { width: 48px; height: 48px; left: 52px; bottom: 134px; color: #fff45c; }
+.act-space { width: 48px; height: 48px; left: auto; right: 132px; bottom: 136px; color: #fff45c; }
 .act-space .n { font-size: 8px; }
 .act-space.active { background: #fff45c; color: #1b1404; }
 
-.act-a { width: 48px; height: 48px; left: 16px; bottom: 78px; color: #8ce38c; }
+.act-a { width: 48px; height: 48px; left: auto; right: 132px; bottom: 78px; color: #8ce38c; }
 .act-a .n { font-size: 8px; }
 .act-a.active { background: #8ce38c; color: #102014; }
 
-.act-e { width: 46px; height: 46px; left: 96px; bottom: 78px; color: #3d9b50; }
+.act-e { width: 46px; height: 46px; left: auto; right: 63px; bottom: 78px; color: #3d9b50; }
 .act-e .n { font-size: 8px; }
 .act-e.active { background: #3d9b50; color: #fff; }
 
-.act-w { width: 44px; height: 44px; left: 0; bottom: 152px; color: #4da6ff; }
+.act-w { width: 44px; height: 44px; left: auto; right: 0; bottom: 46px; color: #4da6ff; }
 .act-w .n { font-size: 8px; }
 .act-w.active { background: #4da6ff; color: #071018; }
-
-.act-super {
-  width: 44px;
-  height: 44px;
-  left: 108px;
-  bottom: 138px;
-  color: #9aa3b5;
-  opacity: 0.28;
-  pointer-events: none;
-}
-.act-super .n { font-size: 8px; }
-.act-super .k { font-size: 11px; opacity: 1; }
-.touch.hot-right .act-super { opacity: 0.28; }
-.act-super.charged {
-  color: #fff45c;
-  border-color: #fff45c;
-  opacity: 0.62;
-  pointer-events: auto;
-}
-.touch.hot-right .act-super.charged { opacity: 0.95; }
-.act-super.active { background: #fff45c; color: #1b1404; opacity: 1; }
 
 .pause-btn {
   position: absolute;

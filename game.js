@@ -108,8 +108,6 @@ const HOLD_LINES = [
 const keys = Object.create(null);
 const pressed = Object.create(null);
 let mobileTouchDetected = false;
-let touchShot = false;
-let touchSuper = false;
 
 // Игровые клавиши привязаны к физическим позициям, а не к символам раскладки.
 // Поэтому A/S/D/W/E/R работают одинаково на русской, английской и любой другой раскладке.
@@ -158,7 +156,7 @@ function stickAxes(dx, dy, radius) {
   return { ax: d[0], ay: d[1] };
 }
 
-/* Стик рулит стрелками. Кнопки справа эмулируют клавиши, удар на телефоне бьёт сразу. */
+/* Стик рулит стрелками. Кнопки справа эмулируют клавиши, супер — второе нажатие УДАРа. */
 (function setupTouchControls() {
   const hasFinePointer = !!(window.matchMedia && matchMedia('(pointer: fine)').matches);
   const coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches) ||
@@ -175,14 +173,14 @@ function stickAxes(dx, dy, radius) {
   }
 
   const touchRoot = document.querySelector('.touch');
-  const vibrateKeys = { a: 1, s: 1, d: 1, w: 1, e: 1, super: 1 };
+  const vibrateKeys = { a: 1, s: 1, d: 1, w: 1, e: 1 };
 
   // Один ключ может удерживаться несколькими пальцами — храним все pointerId.
   const held = new Map();
 
   function clearKey(k) {
     held.delete(k);
-    if (k !== 'super') keys[k] = false;
+    keys[k] = false;
     for (const btn of byKey.get(k) || []) btn.classList.remove('active');
   }
 
@@ -292,15 +290,10 @@ function stickAxes(dx, dy, radius) {
     btn.addEventListener('contextmenu', (e) => e.preventDefault());
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      if (k === 'super' && !btn.classList.contains('charged')) return;
       if (!held.has(k)) held.set(k, new Set());
       held.get(k).add(e.pointerId);
-      if (k === 'super') touchSuper = true;
-      else {
-        pressed[k] = true;
-        keys[k] = true;
-        if (k === 'd') touchShot = true;
-      }
+      pressed[k] = true;
+      keys[k] = true;
       btn.classList.add('active');
       if (k !== 'Enter' && touchRoot) touchRoot.classList.add('hot-right');
       if (vibrateKeys[k] && navigator.vibrate) navigator.vibrate(8);
@@ -867,11 +860,6 @@ function handleTitle() {
 }
 
 function updateInput(dt) {
-  const shotNow = touchShot;
-  const superNow = touchSuper;
-  touchShot = false;
-  touchSuper = false;
-
   if (game.state === 'title') {
     handleTitle();
     return;
@@ -934,10 +922,7 @@ function updateInput(dt) {
   }
   if (pressed.d) {
     if (ball.owner === p) {
-      if (shotNow && !superNow) {
-        pendingShot = null;
-        shoot(p, 'normal');
-      } else if (!shotNow && !superNow && pendingShot && pendingShot.p === p) {
+      if (pendingShot && pendingShot.p === p) {
         pendingShot = null;
         if (teams[0].supers > 0) {
           teams[0].supers--;
@@ -947,23 +932,12 @@ function updateInput(dt) {
           game.bannerSub = 'ОСТАЛСЯ ОБЫЧНЫЙ УДАР';
           game.bannerT = 0.8;
         }
-      } else if (!shotNow && !superNow) {
+      } else {
         pendingShot = { p: p, t: 0.26 };
         sfx('menu');
       }
-    } else if (!superNow) {
-      tackle(p, 'block');
-    }
-  }
-  if (superNow && ball.owner === p) {
-    pendingShot = null;
-    if (teams[0].supers > 0) {
-      teams[0].supers--;
-      shoot(p, 'super');
     } else {
-      game.banner = 'НЕТ СУПЕРОВ';
-      game.bannerSub = 'ОСТАЛСЯ ОБЫЧНЫЙ УДАР';
-      game.bannerT = 0.8;
+      tackle(p, 'block');
     }
   }
 
@@ -2130,12 +2104,7 @@ function superHolding() {
 
 function update(dt) {
   updateEffects(dt);
-  if (superHolding()) {
-    touchShot = false;
-    touchSuper = false;
-  } else {
-    updateInput(dt);
-  }
+  if (!superHolding()) updateInput(dt);
   updateSuperFx(dt);
   const fxActive = superHolding();
 
@@ -3226,7 +3195,7 @@ function drawTitle() {
     ctx.font = 'bold 10px "Courier New", monospace';
     ctx.fillText('СТИК — бег и направление удара', W / 2, 196);
     ctx.fillStyle = '#d8d8c8';
-    ctx.fillText('УДАР сразу · СУПЕР — своя кнопка', W / 2, 212);
+    ctx.fillText('УДАР — удар · двойной тап — супер', W / 2, 212);
     ctx.fillText('ПАС · НАВЕС · РЫВОК · ФИНТ · СМЕНА', W / 2, 228);
   } else {
     ctx.fillText('← → локация · ↑ ↓ сложность', W / 2, 140);
@@ -3283,17 +3252,7 @@ function loop(now) {
   last = now;
   if (dt > 0.05) dt = 0.05;
   update(dt);
-  syncTouchSuper();
   draw();
   requestAnimationFrame(loop);
-}
-
-function syncTouchSuper() {
-  const btn = document.querySelector('.touch .act-super');
-  if (!btn || !teams[0]) return;
-  const n = teams[0].supers | 0;
-  btn.classList.toggle('charged', n > 0);
-  const badge = btn.querySelector('.k');
-  if (badge) badge.textContent = String(n);
 }
 requestAnimationFrame(loop);
