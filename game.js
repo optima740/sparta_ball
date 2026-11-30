@@ -18,8 +18,8 @@ const FIELD_B = H - 26;
 const FIELD_CORNER = 58;
 const SCHOOL_GOAL_T = 116;
 const SCHOOL_GOAL_B = 192;
-const TECH_GOAL_T = 128;
-const TECH_GOAL_B = 180;
+const TECH_GOAL_T = 130;
+const TECH_GOAL_B = 178;
 let GOAL_T = SCHOOL_GOAL_T;
 let GOAL_B = SCHOOL_GOAL_B;
 const MATCH_TIME = 90;
@@ -89,6 +89,9 @@ const OWN_GOAL_LINE = 'СМОТРИ КУДА БЬЕШЬ';
 const COUNTER_POPUP_TIME = 1.5;
 const COUNTER_LINE = 'ВСТРЕЧАЙТЕ!';
 const COUNTER_PENDING_TIME = 6;
+const BALL_DROP_H = 80;
+const BALL_DROP_TEXT = 'ПАША СКИНУЛ МЯЧ';
+const BALL_DROP_TIME = 2.2;
 const HOLD_TAUNT_TIME = 1;
 const HOLD_TAUNT_REPEAT = 3;
 const HOLD_POPUP_TIME = 1.5;
@@ -548,7 +551,8 @@ const game = {
   holdP: null,
   holdT: 0,
   holdTauntT: 0,
-  counterPending: null
+  counterPending: null,
+  ballDrop: null
 };
 
 // На сенсорных устройствах сразу включаем самый простой уровень.
@@ -631,6 +635,7 @@ function resetBall() {
 
 /* Старт с центрального круга: команда владеет мячом и делает пас. */
 function setupKickoff(teamIndex) {
+  game.ballDrop = null;
   resetPositions();
   const team = teams[teamIndex];
   const cy = (FIELD_T + FIELD_B) / 2;
@@ -671,6 +676,13 @@ function setupKickoff(teamIndex) {
   }
 }
 
+/* Размер ворот зависит от локации и должен быть актуален и на титуле,
+   и на экране завершения, где стрелки меняют локацию следующего матча. */
+function syncGoalSize() {
+  GOAL_T = game.location === 0 ? SCHOOL_GOAL_T : TECH_GOAL_T;
+  GOAL_B = game.location === 0 ? SCHOOL_GOAL_B : TECH_GOAL_B;
+}
+
 function startMatch() {
   teams[0].score = 0;
   teams[1].score = 0;
@@ -684,8 +696,7 @@ function startMatch() {
   popups.length = 0;
   game.counterPending = null;
   game.gkControl = false;
-  GOAL_T = game.location === 0 ? SCHOOL_GOAL_T : TECH_GOAL_T;
-  GOAL_B = game.location === 0 ? SCHOOL_GOAL_B : TECH_GOAL_B;
+  syncGoalSize();
   game.state = 'play';
   game.banner = 'СВИСТОК!';
   game.bannerSub = 'ВПЕРЁД, СПАРТА!';
@@ -694,6 +705,22 @@ function startMatch() {
   game.bannerT = 1.2;
   game.nextKickoff = 0;
   setupKickoff(game.nextKickoff);
+  // На ШКОЛЕ старт матча начинается с мяча, падающего сверху.
+  if (game.location === 0) {
+    const kicker = game.kickoffP;
+    ball.owner = null;
+    ball.vx = 0;
+    ball.vy = 0;
+    ball.x = kicker.x + kicker.facing * 8;
+    ball.y = kicker.y;
+    ball.z = BALL_DROP_H;
+    ball.zv = 0;
+    ball.noPickupT = 1.2;
+    game.ballDrop = { kicker: kicker };
+    game.banner = BALL_DROP_TEXT;
+    game.bannerSub = '';
+    game.bannerT = BALL_DROP_TIME;
+  }
   sfx('kick');
 }
 
@@ -701,6 +728,7 @@ function startMatch() {
 function handleTitle() {
   if (pressed.ArrowLeft || pressed.ArrowRight) {
     game.location = (game.location + (pressed.ArrowRight ? 1 : -1) + locations.length) % locations.length;
+    syncGoalSize();
     sfx('menu');
   }
   if (pressed.ArrowUp || pressed.ArrowDown) {
@@ -719,6 +747,7 @@ function updateInput(dt) {
   // На экране завершения матча стрелки меняют локацию для следующей игры.
   if (game.state === 'end' && (pressed.ArrowLeft || pressed.ArrowRight)) {
     game.location = (game.location + (pressed.ArrowRight ? 1 : -1) + locations.length) % locations.length;
+    syncGoalSize();
     game.bannerSub2 = '← → — ВЫБРАТЬ ЛОКАЦИЮ: ' + locations[game.location];
     sfx('menu');
   }
@@ -957,9 +986,6 @@ function grabOpponent(p) {
     FOUL_LINES[Math.floor(Math.random() * FOUL_LINES.length)],
     p.x, p.y - 24, '#9dff9d', FOUL_POPUP_TIME
   );
-  game.banner = 'ФОЛ';
-  game.bannerSub = 'РУКАМИ ДЕРЖАТЬ НЕЛЬЗЯ';
-  game.bannerT = 0.7;
 }
 
 function checkTackles() {
@@ -1015,7 +1041,7 @@ function checkGKSteals() {
 function shoot(p, kind) {
   if (ball.owner !== p) return;
 
-  let speed = 185;
+  let speed = 190;
   let type = 'normal';
   let hot = 0;
 
@@ -1380,6 +1406,22 @@ function catchBall(p) {
   sfx('pick');
 }
 
+/* Стартовое падение мяча на ШКОЛЕ: мяч висит над центральным игроком и,
+   достигнув земли, переходит к нему — после чего идёт обычный пас с центра. */
+function updateBallDrop(dt) {
+  const drop = game.ballDrop;
+  if (!drop) return;
+  const p = drop.kicker;
+  ball.x = p.x + p.facing * 8;
+  ball.y = p.y + (p.jump > 0 ? -9 : 0) + Math.sin(p.anim) * 0.6;
+  if (ball.z > 0) return;
+  catchBall(p);
+  ball.noPickupT = 0;
+  game.kickoffT = 0.55;
+  game.kickoffP = p;
+  game.ballDrop = null;
+}
+
 function collideWithPlayers() {
   if (ball.z > 4) return;
   const all = teams[0].players.concat(teams[1].players);
@@ -1655,7 +1697,7 @@ function burst(x, y, color, count) {
 
 /* Осколки порванной сетки: мелкие светлые нити разлетаются от ворот. */
 function netBurst(side, y) {
-  const gw = game.location === 1 ? 8 : 10;
+  const gw = game.location === 1 ? 7 : 10;
   const gx = side === 0 ? 2 : W - 2 - gw;
   const cy = clamp(y, GOAL_T + 4, GOAL_B - 4);
   const outward = side === 0 ? -1 : 1;
@@ -1997,6 +2039,7 @@ function update(dt) {
       }
       updateAI(dt);
       updateBall(dt);
+      updateBallDrop(dt);
       checkGKSteals();
       checkTackles();
       autoSwitch(dt);
@@ -2078,8 +2121,8 @@ function drawMonument(x, y) {
   ctx.fillRect(x - 2, y - 28, 4, 1);
   // Свободная рука чуть согнута, другая вытянута вбок и указывает.
   ctx.fillRect(x - 8, y - 19, 3, 6);
-  ctx.fillRect(x + 5, y - 20, 12, 2);
-  ctx.fillRect(x + 16, y - 21, 2, 4);
+  ctx.fillRect(x + 5, y - 21, 7, 3);
+  ctx.fillRect(x + 11, y - 21, 4, 1);
 }
 
 /* Небольшие горы на заднем плане TECHNARY, перед деревьями. */
@@ -2102,6 +2145,37 @@ function drawMountains() {
   drawMonument(40, 53);
 }
 
+/* Двухэтажное здание с плоской крышей и рядом окон на каждом этаже. */
+function drawBuilding(x, y, w, h, wall, shade, roof, glass) {
+  ctx.fillStyle = roof;
+  ctx.fillRect(x - 2, y - 2, w + 4, 3);
+  ctx.fillStyle = wall;
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = shade;
+  ctx.fillRect(x, y + Math.floor(h / 2) - 1, w, 2);
+  ctx.fillRect(x + w - 4, y, 4, h);
+
+  const floorH = Math.floor(h / 2);
+  for (let f = 0; f < 2; f++) {
+    for (let i = 0; i < 3; i++) {
+      const wx = x + 10 + i * 28;
+      const wy = y + 5 + f * floorH;
+      ctx.fillStyle = '#101820';
+      ctx.fillRect(wx, wy, 8, 6);
+      ctx.fillStyle = glass;
+      ctx.fillRect(wx + 1, wy + 1, 6, 4);
+    }
+  }
+}
+
+/* ШКОЛА: серое здание слева и коричневое справа, по четверти поля от края. */
+function drawSchoolBuildings() {
+  // Почти у самого края кадра: левый чуть заходит за левую кромку,
+  // правый — за правую, чтобы фасады были максимально далеко от центра.
+  drawBuilding(-18, 34, 94, 28, '#7c8794', '#5a6673', '#3c4650', '#8fb6c9');
+  drawBuilding(W - 76, 34, 94, 28, '#8a6242', '#63452e', '#3e2a1c', '#d0a86a');
+}
+
 function drawBackdrop() {
   ctx.fillStyle = '#0b1a16';
   ctx.fillRect(0, HUD_H, W, FIELD_T - HUD_H);
@@ -2115,7 +2189,7 @@ function drawBackdrop() {
     for (let x = 0; x < W; x += 18) ctx.fillRect(x + (x % 36 ? 4 : 0), HUD_H + 8, 9, 1);
 
     // Широкий жёлтый остров посредине реки. Центр свободен от растительности,
-    // чтобы не мешать readout времени и тайма в верхней панели.
+    // чтобы не мешать времени и тайму в верхней панели.
     ctx.fillStyle = '#c99a3c';
     ctx.beginPath();
     ctx.ellipse(W / 2, HUD_H + 8, 84, 5, 0, 0, Math.PI * 2);
@@ -2135,6 +2209,8 @@ function drawBackdrop() {
       ctx.fillRect(bx - 2, HUD_H + 1, 6, 2);
       ctx.fillRect(bx - 1, HUD_H, 4, 2);
     }
+
+    drawSchoolBuildings();
   } else {
     drawMountains();
   }
@@ -2254,7 +2330,7 @@ function drawField() {
 function drawGoals() {
   for (let side = 0; side < 2; side++) {
     const rounded = game.location === 1;
-    const gw = rounded ? 8 : 10;
+    const gw = rounded ? 7 : 10;
     const gx = side === 0 ? 2 : W - 2 - gw;
     const gy = GOAL_T;
     const gh = GOAL_B - GOAL_T;
@@ -2462,11 +2538,12 @@ function drawPlayers() {
   }
 }
 
-function drawBallSprite(type, x, y, age) {
+function drawBallSprite(type, x, y, age, scale) {
   const cx = px(x);
   const cy = px(y);
   ctx.save();
   ctx.translate(cx, cy);
+  if (scale && scale !== 1) ctx.scale(scale, scale);
 
   if (type === 'nut') {
     ctx.fillStyle = '#ffdf76';
@@ -2542,11 +2619,17 @@ function drawBall() {
     ctx.fillStyle = 'rgba(255,255,255,.18)';
     ctx.fillRect(px(t.x) - 2, px(t.y) - 2, 4, 4);
   }
+
+  // Стартовое падение на ШКОЛЕ: мяч крупный сверху и уменьшается к земле.
+  const dropping = !!game.ballDrop && ball.z > 0;
+  const scale = dropping ? 1 + (ball.z / BALL_DROP_H) * 1.7 : 1;
   if (ball.z > 2) {
-    ctx.fillStyle = 'rgba(0,0,0,.3)';
-    ctx.fillRect(px(ball.x) - 3, px(ball.y) + 2, 6, 2);
+    const near = dropping ? 1 - clamp(ball.z / BALL_DROP_H, 0, 1) : 0.5;
+    const sw = 4 + near * 8;
+    ctx.fillStyle = 'rgba(0,0,0,' + (0.18 + near * 0.3) + ')';
+    ctx.fillRect(px(ball.x) - sw / 2, px(ball.y) + 2, sw, 2);
   }
-  drawBallSprite(ball.type, ball.x, ball.y - ball.z, ball.age);
+  drawBallSprite(ball.type, ball.x, ball.y - ball.z, ball.age, scale);
 }
 
 /* ---------- ролик супер-удара ---------- */
