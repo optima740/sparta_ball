@@ -330,6 +330,54 @@ window.addEventListener('keyup', (e) => {
   }
 })();
 
+/* Кнопка выхода из встроенного браузера мессенджера. Показывается только
+   на сенсорных устройствах — на десктопе она не нужна и скрыта CSS. */
+(function setupOpenInBrowser() {
+  const btn = document.getElementById('openBrowser');
+  if (!btn) return;
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    initAudio();
+
+    const url = location.href.split('#')[0];
+    const ua = navigator.userAgent || '';
+    const ios = /iPad|iPhone|iPod/.test(ua) ||
+      (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+    const android = /Android/i.test(ua);
+
+    if (ios) {
+      // Разные версии iOS и разные оболочки пускают разные схемы.
+      const bare = url.replace(/^https?:\/\//i, '');
+      const schemes = [
+        'x-safari-' + bare,
+        'x-safari-https://' + bare,
+        'com-apple-mobilesafari-tab:' + url
+      ];
+      schemes.forEach((target, i) => {
+        setTimeout(() => { window.location.href = target; }, i * 500);
+      });
+      setTimeout(() => { window.open(url, '_blank'); }, 1500);
+      return;
+    }
+
+    if (android) {
+      const bare = url.replace(/^https?:\/\//i, '');
+      const scheme = /^http:\/\//i.test(url) ? 'http' : 'https';
+      const intent = 'intent://' + bare +
+        '#Intent;scheme=' + scheme +
+        ';action=android.intent.action.VIEW' +
+        ';category=android.intent.category.BROWSABLE' +
+        ';S.browser_fallback_url=' + encodeURIComponent(url) + ';end';
+      window.location.href = intent;
+      setTimeout(() => { window.open(url, '_blank'); }, 800);
+      return;
+    }
+
+    window.open(url, '_blank');
+  });
+})();
+
 /* ---------- небольшой звук ---------- */
 let audio = null;
 function initAudio() {

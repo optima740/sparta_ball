@@ -209,6 +209,39 @@ canvas {
   color: var(--red);
 }
 
+.hint-browser,
+.open-browser {
+  display: none;
+}
+
+body.touch-ui .rotate-hint .hint-browser {
+  display: block;
+  max-width: 340px;
+  margin: 0;
+  color: #9aa3b5;
+  font-size: 12px;
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+
+body.touch-ui .rotate-hint .open-browser {
+  display: inline-block;
+  padding: 10px 16px;
+  background: rgba(9, 11, 16, .9);
+  border: 2px solid var(--gold);
+  color: var(--gold);
+  font: bold 14px/1 "Courier New", Courier, monospace;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+body.touch-ui .rotate-hint .open-browser:active {
+  background: var(--gold);
+  color: var(--ink);
+}
+
 /* Fallback для iPhone Safari: Fullscreen API для обычных элементов недоступен. */
 body.fake-fullscreen {
   overflow: hidden;
