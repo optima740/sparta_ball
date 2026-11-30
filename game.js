@@ -73,7 +73,10 @@ const DIFFICULTIES = [
 const SUPER_FREEZE = 0.3;
 const SUPER_BOLT = 0.34;
 const SUPER_BURST = 0.22;
-const SUPER_WORD = 0.95;
+const SUPER_WORD_IN = 0.3;
+const SUPER_WORD_HOLD = 0.9;
+const SUPER_WORD_OUT = 0.4;
+const SUPER_WORD = SUPER_WORD_IN + SUPER_WORD_HOLD + SUPER_WORD_OUT;
 const SUPER_MOCK = 2.4;
 const FOUL_POPUP_TIME = 1.8;
 const CONCEDE_POPUP_TIME = 2.2;
@@ -2307,14 +2310,29 @@ function drawSuperBurst(fx) {
 }
 
 function drawHerality(fx) {
-  const k = clamp(fx.t / SUPER_WORD, 0, 1);
-  const grow = k * k;
-  const scale = 0.3 + grow * 6.5;
-  const alpha = k > 0.55 ? 1 - (k - 0.55) / 0.45 : 1;
+  // Быстрое появление, пауза для чтения, затем рост и затухание «сквозь экран».
+  let scale;
+  let alpha;
+  let shiftY = 0;
+  if (fx.t < SUPER_WORD_IN) {
+    const k = clamp(fx.t / SUPER_WORD_IN, 0, 1);
+    const e = k * k;
+    scale = 0.35 + e * 2.15;
+    alpha = clamp(k * 2.2, 0, 1);
+  } else if (fx.t < SUPER_WORD_IN + SUPER_WORD_HOLD) {
+    scale = 2.5;
+    alpha = 1;
+  } else {
+    const k = clamp((fx.t - SUPER_WORD_IN - SUPER_WORD_HOLD) / SUPER_WORD_OUT, 0, 1);
+    const e = k * k;
+    scale = 2.5 + e * 4.3;
+    alpha = 1 - k;
+    shiftY = k * 6;
+  }
 
   ctx.save();
   ctx.globalAlpha = clamp(alpha, 0, 1);
-  ctx.translate(W / 2, H / 2 + k * 6);
+  ctx.translate(W / 2, H / 2 + shiftY);
   ctx.scale(scale, scale);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -2333,10 +2351,12 @@ function drawHerality(fx) {
   ctx.globalAlpha = clamp(alpha * 0.5, 0, 1);
   ctx.strokeStyle = '#cfefff';
   ctx.lineWidth = 1;
+  const rayK = clamp(fx.t / SUPER_WORD, 0, 1);
+  const rayGrow = rayK * rayK;
   for (let i = 0; i < 12; i++) {
-    const a = i * Math.PI / 6 + k;
-    const inner = 20 + grow * 70;
-    const outer = inner + 30 + grow * 140;
+    const a = i * Math.PI / 6 + rayK;
+    const inner = 20 + rayGrow * 70;
+    const outer = inner + 30 + rayGrow * 140;
     ctx.beginPath();
     ctx.moveTo(px(W / 2 + Math.cos(a) * inner), px(H / 2 + Math.sin(a) * inner));
     ctx.lineTo(px(W / 2 + Math.cos(a) * outer), px(H / 2 + Math.sin(a) * outer));
