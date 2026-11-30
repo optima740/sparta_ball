@@ -170,14 +170,39 @@ window.addEventListener('keyup', (e) => {
     if (document.hidden) releaseAll();
   });
 
-  // Запрещаем двойной тап и системные жесты масштабирования на iOS/Android.
+  // Двойной тап не должен увеличивать экран, но pinch-зум оставляем доступным.
   document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
-  for (const evt of ['gesturestart', 'gesturechange', 'gestureend']) {
-    document.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
+
+  // Safari плохо считает dvh/calc в альбомном режиме — задаём размеры напрямую.
+  const canvasEl = document.getElementById('game');
+  const frameEl = document.querySelector('.frame');
+  function fitMobile() {
+    if (!canvasEl || !frameEl) return;
+    const touch = document.body.classList.contains('touch-ui');
+    const landscape = !!(window.matchMedia && matchMedia('(orientation: landscape)').matches);
+    if (!touch || !landscape) {
+      canvasEl.style.width = '';
+      canvasEl.style.height = '';
+      canvasEl.style.maxWidth = '';
+      canvasEl.style.maxHeight = '';
+      frameEl.style.width = '';
+      frameEl.style.height = '';
+      return;
+    }
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const scale = Math.min(w / canvasEl.width, h / canvasEl.height);
+    frameEl.style.width = w + 'px';
+    frameEl.style.height = h + 'px';
+    canvasEl.style.width = Math.floor(canvasEl.width * scale) + 'px';
+    canvasEl.style.height = Math.floor(canvasEl.height * scale) + 'px';
+    canvasEl.style.maxWidth = 'none';
+    canvasEl.style.maxHeight = 'none';
   }
-  document.addEventListener('touchmove', (e) => {
-    if (e.touches && e.touches.length > 1) e.preventDefault();
-  }, { passive: false });
+  window.addEventListener('resize', fitMobile);
+  window.addEventListener('orientationchange', () => setTimeout(fitMobile, 120));
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', fitMobile);
+  fitMobile();
 
   const fs = document.getElementById('fullscreen');
   if (fs) {
@@ -366,7 +391,7 @@ const MOCK_LINES = [
   'ЕНОТ ПОМЕШАЛ',
   'САМ ЗА НИМ БЕГИ ТЕПЕРЬ',
   'ЕЩЕ ВЫШЕ МОЖЕШЬ?',
-  'ГЛУПОЙ ЧТОЛИ?'
+  'ВОТ ТЫ ЖОСТКИЙ ТИП'
 ];
 const CONCEDE_LINES = [
   'РУКОЖОП',
